@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 0.9</title>
+<title>NOVA WORLD — Prototype 1.0</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -37,13 +37,16 @@ input:focus,textarea:focus{border-color:var(--mint)}
 #dialogBackdrop.open{display:flex}#dialog{width:min(460px,100%);padding:18px}
 #chatLog{max-height:160px;overflow:auto;font-size:13px;line-height:1.5;margin:10px 0}.msg{padding:8px 10px;border-radius:10px;background:#203640;margin:6px 0}.msg.user{background:#244d48}
 #toast{position:fixed;top:125px;left:50%;transform:translateX(-50%);padding:10px 14px;border-radius:12px;background:#b7ead8;color:#10222a;font-size:12px;font-weight:700;display:none;max-width:88vw;text-align:center}
+#npcBubble{position:fixed;left:50%;top:42%;transform:translate(-50%,-100%);z-index:5;max-width:min(300px,78vw);padding:9px 12px;border-radius:14px;background:rgba(244,250,247,.94);color:#17313d;font-size:12px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .35s ease;box-shadow:0 6px 24px #0004}
+#npcBubble.show{opacity:1}#npcBubble b{display:block;font-size:10px;letter-spacing:.08em;color:#527d78;margin-bottom:2px}
+#npcBubble:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:8px solid transparent;border-top-color:rgba(244,250,247,.94);border-bottom:0}
 @media(min-width:760px){#leftControls{left:24px;bottom:24px}#actions{right:24px;bottom:24px}#drawer{left:auto;right:24px;bottom:24px;width:380px;max-height:70vh}#hint{top:92px}}
 </style>
 </head>
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 0.9</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.0</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -64,6 +67,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <div id="bottomNote">左パッドで移動 · マイ土地で建築 · ミッションでNOVAを獲得</div>
 <div id="dialogBackdrop"><div id="dialog" class="panel"></div></div>
 <div id="toast"></div>
+<div id="npcBubble" aria-live="polite"></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js"}}
 </script>
@@ -142,7 +146,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 0.9</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.0</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -181,7 +185,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb4c4);
 scene.fog = new THREE.FogExp2(0x9bb4c4, 0.008);
 const camera = new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,210);
-// NOVA 0.9: mobile performance tuning (visual quality kept on desktop).
+// Mobile performance tuning from 0.9, retained in 1.0 (visual quality kept on desktop).
 const isMobile = matchMedia("(pointer:coarse)").matches || innerWidth < 820;
 const maxPixelRatio = isMobile ? 1.25 : 1.7;
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile,alpha:false,powerPreference:"high-performance"});
@@ -387,20 +391,67 @@ const facing=new THREE.Object3D();facing.position.set(0,0,1);player.add(facing);
 // NPCs
 const npcs=[];
 const societyStart=performance.now();
-function makeNpc(id,name,role,x,z,color,personality){
+// NOVA 1.0: each resident has a distinct voice, catchphrase and favorite topics.
+const NPC_PROFILES={
+ mira:{personality:"親切で好奇心旺盛。街の未来を気にしている",trait:"好奇心旺盛な案内役",catchphrase:"この街、まだまだ面白くなりますよ",favorite:"街と未来",
+  topics:[{key:"town",label:"街と未来",pattern:/街|世界|未来|地区|広場|案内|変わ/,reply:"中央広場は街の心臓みたいな場所です。作品や人が集まるほど、地区同士のつながりも増えていきます。次はどの地区をのぞいてみますか？"},
+          {key:"people",label:"住人のこと",pattern:/住人|みんな|誰|友達|仲間/,reply:"RENは無口だけど目利き、SOLはにぎやか、AYAは観察上手、LEOは暮らしの達人です。話しかけるほど、それぞれの素顔が見えてきますよ。"},
+          {key:"dream",label:"夢と目標",pattern:/夢|目標|挑戦|なりたい|将来/,reply:"夢は、街に置く小さな目印から始まります。今日できる一歩を決めると、未来が少し近づきます。"}],
+  generic:["なるほど、面白い視点ですね。街の案内人として、ぜひ覚えておきます。","その話、広場の掲示板に貼りたいくらいです。もう少し聞かせてください。","新しい発見ですね。NOVA WORLDは、そういう声で育っていきます。"]},
+ ren:{personality:"寡黙だが作品を見る目が鋭い。新しい家具が好き",trait:"寡黙な目利き職人",catchphrase:"いい仕事は、手触りで分かる",favorite:"作品と素材",
+  topics:[{key:"craft",label:"作品と素材",pattern:/作|創|家具|作品|素材|木|椅子|机|道具|アイデア/,reply:"まず素材と用途だ。見た目だけの物は長く使われない。使う人の手の動きまで想像して作るといい。"},
+          {key:"repair",label:"修理と手入れ",pattern:/直|修理|壊|手入れ|長持ち/,reply:"壊れたら終わりじゃない。直せる形にしておくのも、作り手の仕事だ。"},
+          {key:"work",label:"仕事のこだわり",pattern:/仕事|工房|職人|こだわり|集中/,reply:"急ぐな。寸法を一つ間違えると、全体がゆがむ。焦らず、確かめながら進めるんだ。"}],
+  generic:["……悪くない考えだ。形にすれば、もっと分かる。","言葉より、試作だ。小さく作って、触って確かめよう。","うむ。その視点は仕事にも使える。"]},
+ sol:{personality:"陽気で商売上手。街に役立つ作品を探している",trait:"陽気な商売上手",catchphrase:"いい品は、いい出会いを連れてくる",favorite:"マーケット",
+  topics:[{key:"market",label:"マーケット",pattern:/売|買|マーケット|店|商品|価格|NOVA|出品/,reply:"売れる品には理由があります。誰の、どんな困りごとを助けるのか。それが伝わると、値段以上の価値になりますよ！"},
+          {key:"craft",label:"売れる作品",pattern:/作|創|家具|作品|アイデア/,reply:"おっ、作品の話ですね！街の人が毎日使いたくなる物なら、マーケットでも目を引きます。完成したら見せてください！"},
+          {key:"people",label:"お客さんと街",pattern:/客|人|街|にぎわい|人気/,reply:"人が集まる場所には、自然と品物も集まります。広場でにぎわいを作るのが、商売の第一歩です。"}],
+  generic:["はは、それは商売の種になりそうですね！","面白い！その話、マーケットの常連さんにも聞かせたいです。","なるほど。需要は、思わぬ会話から生まれるんですよ。"]},
+ aya:{personality:"穏やかで自然の観察が好き",trait:"穏やかな観察者",catchphrase:"自然は、急がずに教えてくれます",favorite:"自然と季節",
+  topics:[{key:"nature",label:"自然と季節",pattern:/自然|木|花|植物|季節|水|川|空|天気|緑/,reply:"木の芽や水の色は、毎日少しずつ変わります。立ち止まって観察すると、街の中にも季節の移ろいが見えてきますよ。"},
+          {key:"rest",label:"休むこと",pattern:/疲|休|眠|のんびり|癒/,reply:"疲れたときは、木陰で深呼吸を。休むことも、生き物にとって大切な活動です。"},
+          {key:"craft",label:"自然と創作",pattern:/作|創|作品|アイデア|植物の鉢/,reply:"自然の形は、創作の先生です。葉の重なりや枝の曲がり方を観察すると、新しい作品のヒントが見つかります。"}],
+  generic:["静かに聞いていると、その言葉の奥に小さな変化が見えますね。","観察記録に残しておきたいお話です。ありがとうございます。","なるほど。自然と同じで、答えはゆっくり育つのかもしれません。"]},
+ leo:{personality:"明るく、新しい街の仲間に興味がある",trait:"明るい暮らし上手",catchphrase:"暮らしは、小さな工夫の積み重ね",favorite:"暮らしと家",
+  topics:[{key:"home",label:"暮らしと家",pattern:/家|暮ら|住宅|部屋|土地|引っ越|生活/,reply:"家は、帰ってほっとできる場所が一番です。マイ土地に好きな物を置くと、暮らしの個性が出てきますよ。"},
+          {key:"food",label:"食事と日常",pattern:/食|料理|ごはん|朝|夜|日常/,reply:"忙しい日ほど、温かい食事と短い休憩が効きます。日常を整えると、街での冒険も楽しくなります。"},
+          {key:"people",label:"近所づきあい",pattern:/友達|仲間|近所|住人|みんな/,reply:"近所の人と挨拶するだけでも、街はぐっと身近になります。新しい仲間が増えるのは嬉しいですね！"}],
+  generic:["いいですね！暮らしの中に取り入れられそうです。","その話を聞くと、今日の生活が少し楽しくなりそうです。","なるほど、近所のみんなにも教えてあげたいです。"]}
+};
+function makeNpc(id,name,role,x,z,color){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const bodyMat=mat(color),headMat=mat(0xe0b99a);
  sphere(g,.31,bodyMat,0,1.05,0);box(g,.48,.62,.32,bodyMat,0,.61,0);sphere(g,.22,headMat,0,1.47,.05);
  sphere(g,.045,mat(0x1a2830),-.08,1.5,.24);sphere(g,.045,mat(0x1a2830),.08,1.5,.24);
  cylinder(g,.04,.06,.36,mat(0xddd8bd),-.28,.62,0);cylinder(g,.04,.06,.36,mat(0xddd8bd),.28,.62,0);
  const halo=new THREE.Mesh(new THREE.TorusGeometry(.38,.035,8,24),mat(0xb7ead8,.3,.3));halo.position.y=1.95;halo.rotation.x=Math.PI/2;g.add(halo);
- npcs.push({id,name,role,personality,group:g,halo,homeX:x,homeZ:z,activity:"仕事中",phase:Math.random()*6.28});
+ npcs.push({id,name,role,...NPC_PROFILES[id],group:g,halo,homeX:x,homeZ:z,activity:"仕事中",phase:Math.random()*6.28});
 }
-makeNpc("mira","MIRA","街の案内人",-3,2,0x6f9f9c,"親切で好奇心旺盛。街の未来を気にしている");
-makeNpc("ren","REN","工房の職人",-10,-3,0xb98b60,"寡黙だが作品を見る目が鋭い。新しい家具が好き");
-makeNpc("sol","SOL","マーケット商人",9,-3,0x9b8bc3,"陽気で商売上手。街に役立つ作品を探している");
-makeNpc("aya","AYA","自然地区の研究員",-17,-17,0x72a78b,"穏やかで自然の観察が好き");
-makeNpc("leo","LEO","住宅地区の住人",-17,15,0x8b9cc5,"明るく、新しい街の仲間に興味がある");
+makeNpc("mira","MIRA","街の案内人",-3,2,0x6f9f9c);
+makeNpc("ren","REN","工房の職人",-10,-3,0xb98b60);
+makeNpc("sol","SOL","マーケット商人",9,-3,0x9b8bc3);
+makeNpc("aya","AYA","自然地区の研究員",-17,-17,0x72a78b);
+makeNpc("leo","LEO","住宅地区の住人",-17,15,0x8b9cc5);
+// Backward-compatible resident memory: older saves only have {count,last}.
+// New fields (topic/topicLabel/affinity/lastAt) are added inside the same
+// memories object in the existing "nova-world-save" entry, so old saves,
+// JSON backups and cloud saves keep working unchanged.
+function detectTopic(n,text){
+ if(!text)return null;
+ return n.topics.find(t=>t.pattern.test(text))||null;
+}
+function npcMemory(n){
+ const raw=(state.memories&&typeof state.memories==="object")?state.memories[n.id]:null;
+ const mem=(raw&&typeof raw==="object")?raw:{};
+ const count=Number.isFinite(mem.count)?Math.max(0,mem.count):0;
+ const last=typeof mem.last==="string"?mem.last:"";
+ const topic=typeof mem.topic==="string"?mem.topic:((detectTopic(n,last)||{}).key||"");
+ const topicLabel=typeof mem.topicLabel==="string"&&mem.topicLabel?mem.topicLabel:((n.topics.find(t=>t.key===topic)||{}).label||"");
+ const affinity=Number.isFinite(mem.affinity)?Math.max(0,Math.min(100,mem.affinity)):Math.min(30,count*3);
+ return {count,last,topic,topicLabel,affinity,lastAt:typeof mem.lastAt==="string"?mem.lastAt:""};
+}
+function affinityLabel(a){return a>=60?"親しい仲間":a>=30?"気の合う知り合い":a>=10?"顔なじみ":"はじめまして"}
 
 const createdMeshes=[];
 function colorFor(text){if(/青|ブルー|水色|光る|氷/.test(text))return 0x69b9d0;if(/赤|朱|ピンク|花/.test(text))return 0xd78d9c;if(/金|黄|黄金|光/.test(text))return 0xe3bd68;if(/紫|むらさき/.test(text))return 0x9b8bd0;if(/白|雪/.test(text))return 0xecebe2;if(/黒|暗/.test(text))return 0x34434a;if(/緑|木|植物|葉/.test(text))return 0x76a77a;return 0xb8c6c0}
@@ -431,30 +482,53 @@ function talk(){
  if(!n){toast("住人の近くまで移動してください");return}
  state.chatNpc=n;
  missionEvent("talk",n.id);
- const mem=state.memories[n.id]||{count:0,last:""};
+ const mem=npcMemory(n);
+ const remembered=mem.count>0&&mem.last?`前回は「${mem.last}」でしたね。${mem.topicLabel?`（${mem.topicLabel}の話でした）`:""}`:"";
+ const warm=mem.affinity>=30?"あなたと話すと、なんだか元気が出ます。":mem.affinity>=10?"また会えて嬉しいです。":"";
  const intro={
- mira:`こんにちは！私は${n.name}。この街の案内人です。${mem.count?`また会えましたね。前に「${mem.last}」について話しましたね。`:"この街は、創作者のアイデアで少しずつ変わっていきます。"}何を作ってみたいですか？`,
- ren:`……${n.name}です。工房で物を作っています。${mem.count?`前回は「${mem.last}」の話でしたね。`:"良い作品は、見た目だけでなく使う人のことを考えて作るものです。"}何か作りましたか？`,
- sol:`いらっしゃい！${n.name}です。マーケット担当ですよ。${mem.count?`また来てくれたんですね。「${mem.last}」の話、覚えていますよ。`:"街で役に立つ作品を探しているんです。"}作品を見せてください！`,
- aya:`こんにちは、AYAです。自然地区の研究員です。${mem.count?"またお会いしましたね。":"木や水辺を観察しています。"}`,
- leo:`こんにちは、LEOです。住宅地区で暮らしています。${mem.count?"また来てくれたんですね。":"この街で新しい暮らしを始めました。"}`
+ mira:`こんにちは！私は${n.name}、この街の案内人です。${remembered||"この街は、創作者のアイデアで少しずつ変わっていきます。"}${warm}「${n.catchphrase}」。今日は街のこと、住人のこと、夢のこと、どれを話しましょうか？`,
+ ren:`……${n.name}だ。工房で物を作っている。${remembered||"良い作品は、見た目だけでなく使う人のことを考えて作るものだ。"}${warm}「${n.catchphrase}」。作品や素材の相談なら聞く。`,
+ sol:`いらっしゃい！${n.name}です。マーケット担当ですよ。${remembered||"街で役に立つ作品を探しているんです。"}${warm}「${n.catchphrase}」。作品を見せてください！`,
+ aya:`こんにちは、AYAです。自然地区の研究員です。${remembered||"木や水辺を観察しています。"}${warm}「${n.catchphrase}」。自然や季節のお話をしましょう。`,
+ leo:`こんにちは、LEOです。住宅地区で暮らしています。${remembered||"この街で新しい暮らしを始めました。"}${warm}「${n.catchphrase}」。暮らしの工夫なら任せてください。`
  }[n.id];
- $("#dialog").innerHTML=`<h2>${n.name} <span class="small">· ${n.role}</span></h2><p>${intro}</p><div id="chatLog"><div class="msg">${intro}</div></div><div class="row"><input id="chatInput" placeholder="住人に話しかける…" maxlength="180"><button class="primary" id="sendChat">送信</button></div><div class="chips"><span class="chip">街のこと</span><span class="chip">作品の相談</span><span class="chip">今日の目標</span></div><button id="closeDialog" style="width:100%;margin-top:8px">閉じる</button>`;
+ const chips=n.topics.map(t=>`<button class="chip" data-topic="${escapeHtml(t.label)}">${escapeHtml(t.label)}</button>`).join("");
+ $("#dialog").innerHTML=`<h2>${n.name} <span class="small">· ${n.role} · ${escapeHtml(n.trait)}</span></h2><p class="small">好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）· 会話 ${mem.count}回${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</p><div id="chatLog"><div class="msg">${escapeHtml(n.name+"："+intro)}</div></div><div class="row"><input id="chatInput" placeholder="住人に話しかける…" maxlength="180"><button class="primary" id="sendChat">送信</button></div><div class="chips">${chips}</div><button id="closeDialog" style="width:100%;margin-top:8px">閉じる</button>`;
  $("#dialogBackdrop").classList.add("open");
  $("#sendChat").onclick=()=>sendChat(n);
  $("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat(n)});
+ $("#dialog").querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#chatInput").value=b.dataset.topic+"について聞きたい";sendChat(n)});
  $("#closeDialog").onclick=()=>$("#dialogBackdrop").classList.remove("open");
 }
 function sendChat(n){
  const inp=$("#chatInput"),text=inp.value.trim();if(!text)return;
  const log=$("#chatLog");const u=document.createElement("div");u.className="msg user";u.textContent="あなた："+text;log.appendChild(u);
- const mem=state.memories[n.id]||{count:0,last:""};
+ const mem=npcMemory(n);
+ const topic=detectTopic(n,text);
  let reply;
- if(/作|創|家具|作品|アイデア/.test(text))reply=n.id==="ren"?"いいですね。まず形と素材を考えましょう。右の「作品を創作」から試してみてください。":n.id==="sol"?"それは面白い！マーケットに並べたら、街の人も気に入るかもしれません。":"ぜひ形にしてみましょう。作品を作ると、この街に新しいものが増えていきます。";
+ if(/ありがとう|助か|嬉し/.test(text))reply={
+  mira:"どういたしまして！案内人として、そう言ってもらえるのが一番の報酬です。",
+  ren:"……うむ。役に立ったなら、それでいい。",
+  sol:"こちらこそありがとうございます！またマーケットに寄ってくださいね。",
+  aya:"どういたしまして。穏やかな気持ちを分け合えて嬉しいです。",
+  leo:"どういたしまして！困ったときは、近所同士で助け合いましょう。"}[n.id];
+ else if(/こんにちは|こんばんは|おはよう|やあ|hello/i.test(text))reply={
+  mira:"こんにちは！今日の街も、少しずつ姿を変えていますよ。",
+  ren:"……ああ。工房は今日もいい音がしている。",
+  sol:"こんにちは！今日もいい品との出会いがありそうですよ。",
+  aya:"こんにちは。風の匂いが、昨日と少し違いますね。",
+  leo:"こんにちは！今日の暮らしも、ぼちぼち整えていきましょう。"}[n.id];
+ else if(topic)reply=topic.reply;
+ else if(/作|創|家具|作品|アイデア/.test(text))reply="ぜひ形にしてみましょう。右の「作品を創作」から試せます。"+n.catchphrase+"、ですからね。";
  else if(/街|世界|未来|変わ/.test(text))reply="この街はまだ発展の途中です。創作者が増えるほど、ここでできることも増えていきます。";
- else reply=`なるほど、「${text.slice(0,42)}」ですね。${n.personality}。そのアイデアを作品にしてみるのも良さそうです。`;
+ else reply=n.generic[mem.count%n.generic.length]+`「${text.slice(0,42)}」という話、${n.name}として覚えておきます。`;
+ const gained=topic&&topic.label===n.favorite?3:topic?2:1;
+ const before=mem.affinity;
+ const affinity=Math.min(100,before+gained);
+ if([10,30,60].some(t=>before<t&&affinity>=t))reply+=`（${n.name}との仲が深まりました：${affinityLabel(affinity)}）`;
  const a=document.createElement("div");a.className="msg";a.textContent=n.name+"："+reply;log.appendChild(a);log.scrollTop=log.scrollHeight;
- state.memories[n.id]={count:mem.count+1,last:text.slice(0,48)};save();inp.value="";
+ state.memories[n.id]={count:mem.count+1,last:text.slice(0,48),topic:topic?topic.key:mem.topic,topicLabel:topic?topic.label:mem.topicLabel,affinity,lastAt:new Date().toISOString()};
+ save();inp.value="";
 }
 function createPanel(){
  closeDrawer();
@@ -592,12 +666,12 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会</h2><p>住人たちは街の中で仕事・散歩・休憩を繰り返します。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.0</h2><p>住人たちは仕事・散歩・休憩を繰り返し、ときどき住人同士でも会話します。話しかけるほど記憶と好感度が育ちます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
-  const count=(state.memories[n.id]||{}).count||0;
-  html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${n.activity} · 会話記録 ${count}回</span><button data-npc="${n.id}">住人のところへ</button></div>`;
+  const mem=npcMemory(n);
+  html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)} · ${n.activity}<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
  }
- html+='<p class="small">実際の生成AI、他プレイヤーとの共有、クラウド記憶は未実装です。</p><button id="societyClose" style="width:100%">閉じる</button>';
+ html+='<p class="small">実際の生成AI、他プレイヤーとの共有は未実装です。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
  $("#drawer").querySelectorAll("[data-npc]").forEach(b=>b.onclick=()=>{
   const n=npcs.find(v=>v.id===b.dataset.npc);if(!n)return;
@@ -628,7 +702,7 @@ function validateBackup(b){
 }
 function backupPanel(){
  let html='<h2>☁ 世界データの保存と復元</h2><p>作品・NOVA・ミッション・住人との会話記録をJSONファイルに保存できます。別の端末へ移す際に利用できます。</p>';
- html+='<button class="primary" id="exportBackup" style="width:100%">バックアップをダウンロード</button><button id="importBackup" style="width:100%;margin-top:8px">バックアップを読み込む</button><input type="file" id="backupFile" accept=".json,application/json" style="display:none"><p class="small">※ 読み込みは現在の端末データを上書きします。先にバックアップを取ってください。会話記録には個人的な内容が含まれる場合があります。ファイルは公開しないでください。</p><p class="small">0.9ではクラウドへの手動保存とログインに対応します（接続設定が必要）。他人への公開は未実装です。</p><button id="closeBackup" style="width:100%">閉じる</button>';
+ html+='<button class="primary" id="exportBackup" style="width:100%">バックアップをダウンロード</button><button id="importBackup" style="width:100%;margin-top:8px">バックアップを読み込む</button><input type="file" id="backupFile" accept=".json,application/json" style="display:none"><p class="small">※ 読み込みは現在の端末データを上書きします。先にバックアップを取ってください。会話記録には個人的な内容が含まれる場合があります。ファイルは公開しないでください。</p><p class="small">1.0では住人の個性・記憶・住人同士の会話に対応し、記憶はクラウド保存にも含まれます（接続設定が必要）。他人への公開は未実装です。</p><button id="closeBackup" style="width:100%">閉じる</button>';
  openDrawer(html);
  $("#exportBackup").onclick=()=>{
   const blob=new Blob([JSON.stringify(backupData(),null,2)],{type:"application/json"});
@@ -675,10 +749,46 @@ renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX<140&&e.clien
 renderer.domElement.addEventListener("pointermove",e=>{if(!state.dragging)return;const dx=e.clientX-state.lastX;state.lastX=e.clientX;state.lastY=e.clientY;state.yaw-=dx*.006;});
 renderer.domElement.addEventListener("pointerup",()=>state.dragging=false);renderer.domElement.addEventListener("pointercancel",()=>state.dragging=false);
 const keys={};addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+// NOVA 1.0: occasional resident-to-resident conversations shown as speech bubbles.
+// Timer-driven and projection only while a bubble is visible, to keep mobile cost low.
+const NPC_EXCHANGES=[
+ {a:"mira",b:"ren",lines:["REN、新しい作品の相談が増えていますね。","……いい素材が集まれば、街の景色も変わる。"]},
+ {a:"sol",b:"mira",lines:["MIRA、広場にもっと人が集まる工夫はないですか？","案内と作品がそろえば、自然とにぎわいますよ。"]},
+ {a:"aya",b:"leo",lines:["LEO、住宅地区の木陰が気持ちよくなりましたね。","ええ、暮らしに緑があるとほっとします。"]},
+ {a:"ren",b:"sol",lines:["SOL、売る前に耐久性を確かめろ。","分かってますよ。長く使える品こそ、いい商売です。"]},
+ {a:"leo",b:"mira",lines:["新しい住人が増えたら、歓迎会をしたいですね。","いいですね。中央広場で開きましょう。"]},
+ {a:"aya",b:"mira",lines:["自然地区の観察記録、少しずつ増えています。","街の未来を考える材料になりますね。"]},
+ {a:"sol",b:"leo",lines:["LEO、暮らしに役立つ品を探してるんです。","毎日使う物ほど、使いやすさが大事ですよ。"]},
+ {a:"ren",b:"aya",lines:["AYA、木の性質を教えてくれ。","季節で表情が変わります。素材にも個性がありますよ。"]}
+];
+let bubbleNpc=null,bubbleTimer=null;
+const bubbleVec=new THREE.Vector3();
+function showNpcBubble(n,text){
+ bubbleNpc=n;const el=$("#npcBubble");
+ el.innerHTML="<b>"+escapeHtml(n.name)+"</b>"+escapeHtml(text);
+ el.classList.add("show");
+}
+function hideNpcBubble(){bubbleNpc=null;$("#npcBubble").classList.remove("show")}
+function scheduleNpcExchange(delay){clearTimeout(bubbleTimer);bubbleTimer=setTimeout(runNpcExchange,delay)}
+function runNpcExchange(){
+ if(document.hidden||$("#dialogBackdrop").classList.contains("open")){scheduleNpcExchange(9000);return}
+ const near=id=>{const n=npcs.find(v=>v.id===id);return n&&n.group.position.distanceTo(player.position)<27};
+ const candidates=NPC_EXCHANGES.filter(e=>near(e.a)||near(e.b));
+ if(!candidates.length){scheduleNpcExchange(12000);return}
+ const ex=candidates[Math.floor(Math.random()*candidates.length)];
+ const a=npcs.find(v=>v.id===ex.a),b=npcs.find(v=>v.id===ex.b);
+ showNpcBubble(a,ex.lines[0]);
+ bubbleTimer=setTimeout(()=>{
+  if(document.hidden){hideNpcBubble();scheduleNpcExchange(15000);return}
+  showNpcBubble(b,ex.lines[1]);
+  bubbleTimer=setTimeout(()=>{hideNpcBubble();scheduleNpcExchange(22000+Math.random()*18000)},3600);
+ },3600);
+}
+scheduleNpcExchange(14000);
 let last=performance.now();
 function animate(now){
  requestAnimationFrame(animate);
- if(document.hidden){last=now;return} // NOVA 0.9: skip rendering while tab/app is hidden.
+ if(document.hidden){last=now;return} // Skip rendering while tab/app is hidden.
  const dt=Math.min((now-last)/1000,.04);last=now;
  let x=state.moveX,z=state.moveY;
  if(keys.w||keys.arrowup)z=-1;if(keys.s||keys.arrowdown)z=1;if(keys.a||keys.arrowleft)x=-1;if(keys.d||keys.arrowright)x=1;
@@ -701,6 +811,12 @@ function animate(now){
   n.group.position.x=n.homeX+Math.cos(t*2.1)*r;
   n.group.position.z=n.homeZ+Math.sin(t*2.1)*r;
   n.group.lookAt(player.position.x,0,player.position.z);
+ }
+ if(bubbleNpc){
+  bubbleVec.copy(bubbleNpc.group.position);bubbleVec.y=2.35;bubbleVec.project(camera);
+  const el=$("#npcBubble");
+  if(bubbleVec.z>1){el.style.opacity="0"}
+  else{el.style.opacity="";el.style.left=Math.max(90,Math.min(innerWidth-90,(bubbleVec.x*.5+.5)*innerWidth))+"px";el.style.top=Math.max(90,Math.min(innerHeight-120,(-bubbleVec.y*.5+.5)*innerHeight))+"px"}
  }
  for(let i=0;i<ripples.length;i++){const p=((now*.00035+i/3)%1);ripples[i].scale.setScalar(.65+p*2.4);ripples[i].material.opacity=.6*(1-p)}
  for(let i=0;i<clouds.length;i++)clouds[i].position.x+=dt*.11;
