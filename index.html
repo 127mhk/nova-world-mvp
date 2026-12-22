@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.0</title>
+<title>NOVA WORLD — Prototype 1.1</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -13,7 +13,7 @@
 #topbar{position:fixed;top:12px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
 .brand{pointer-events:auto;padding:10px 13px}.brand b{letter-spacing:.15em;font-size:14px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;margin-top:2px}
 #wallet{padding:10px 12px;font-size:12px;color:var(--gold);pointer-events:auto}
-#district{position:fixed;top:125px;left:12px;padding:8px 12px;font-size:11px;letter-spacing:.05em;color:#c9ecf3;pointer-events:none}#hint{position:fixed;top:82px;left:50%;transform:translateX(-50%);padding:8px 12px;color:var(--muted);font-size:11px;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+#weather{position:fixed;top:163px;left:12px;padding:8px 12px;font-size:11px;letter-spacing:.03em;color:#ffe9bd;pointer-events:none;max-width:78vw}#district{position:fixed;top:125px;left:12px;padding:8px 12px;font-size:11px;letter-spacing:.05em;color:#c9ecf3;pointer-events:none}#hint{position:fixed;top:82px;left:50%;transform:translateX(-50%);padding:8px 12px;color:var(--muted);font-size:11px;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
 #leftControls{position:fixed;left:14px;bottom:20px;display:flex;align-items:end;gap:10px}
 #stick{width:112px;height:112px;border-radius:50%;border:1px solid #c4e6da55;background:#12273399;position:relative;touch-action:none}
 #nub{position:absolute;width:42px;height:42px;left:34px;top:34px;border-radius:50%;background:#b7ead8cc;border:2px solid #e5fff5;box-shadow:0 2px 12px #0006}
@@ -46,11 +46,12 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.0</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.1</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
 <div id="district" class="panel">◉ NOVA CENTRAL</div>
+<div id="weather" class="panel" aria-live="polite">☀️ 晴れ · 街の様子を確認中</div>
 <div id="leftControls"><div id="stick"><div id="nub"></div></div></div>
 <div id="actions">
   <button class="action" id="backupBtn">☁ 世界データ</button>
@@ -146,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.0</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.1</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -198,7 +199,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.05;
 $("#world").appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdff7ff,0x52604a,2.1));
+const hemi=new THREE.HemisphereLight(0xdff7ff,0x52604a,2.1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5b8,3.0);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(isMobile?512:1024,isMobile?512:1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;sun.shadow.bias=-0.0003;scene.add(sun);
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const mats={
@@ -666,7 +667,7 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.0</h2><p>住人たちは仕事・散歩・休憩を繰り返し、ときどき住人同士でも会話します。話しかけるほど記憶と好感度が育ちます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.1</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは仕事・散歩・休憩を繰り返し、ときどき住人同士でも会話します。話しかけるほど記憶と好感度が育ちます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
   html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)} · ${n.activity}<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
@@ -749,6 +750,135 @@ renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX<140&&e.clien
 renderer.domElement.addEventListener("pointermove",e=>{if(!state.dragging)return;const dx=e.clientX-state.lastX;state.lastX=e.clientX;state.lastY=e.clientY;state.yaw-=dx*.006;});
 renderer.domElement.addEventListener("pointerup",()=>state.dragging=false);renderer.domElement.addEventListener("pointercancel",()=>state.dragging=false);
 const keys={};addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+
+// NOVA 1.1: weather, time-of-day and plaza events.
+// Deliberately save-free: nothing here is written to localStorage/cloud,
+// so existing "nova-world-save" data and backups stay fully compatible.
+// Mobile budget: one Points cloud for rain (capped), color lerps only,
+// no extra lights, and timers instead of per-frame DOM writes.
+const WEATHERS={
+ clear:{label:"晴れ",icon:"☀️",sky:0x9fc7dd,fog:0xa8c6d4,fogDensity:.006,sun:0xffe5b8,sunI:3.0,hemiI:2.1,exposure:1.05,cloud:0xf5f4eb,cloudOpacity:.5},
+ cloudy:{label:"曇り",icon:"☁️",sky:0x93a5ad,fog:0x9aa9ae,fogDensity:.010,sun:0xe8e2d2,sunI:1.9,hemiI:1.75,exposure:.98,cloud:0xd8dde0,cloudOpacity:.8},
+ rain:{label:"雨",icon:"🌧️",sky:0x667985,fog:0x74868f,fogDensity:.016,sun:0xc9d2d6,sunI:1.25,hemiI:1.45,exposure:.92,cloud:0xaeb9be,cloudOpacity:.92}
+};
+const PHASES={
+ dawn:{label:"朝焼け",sky:0xe8b48f,fog:0xd9b49c,fogDensity:.009,sun:0xffc38a,sunI:2.2,hemiI:1.7,exposure:1.0},
+ sunset:{label:"夕焼け",sky:0xe99a6b,fog:0xd99a7d,fogDensity:.010,sun:0xff9a52,sunI:2.0,hemiI:1.45,exposure:1.02},
+ night:{label:"夜",sky:0x16263a,fog:0x1b2c40,fogDensity:.013,sun:0x9db8dd,sunI:.55,hemiI:.85,exposure:.9}
+};
+const town={
+ // In-game clock starts at the player's local time, then advances
+ // 1 game hour per 45 real seconds so a short session sees change.
+ hour:(new Date().getHours()+new Date().getMinutes()/60),
+ weather:"clear",weatherTimer:75+Math.random()*60,
+ event:null,eventTimer:20, // first small event soon after arrival
+ palette:null
+};
+function phaseOf(h){return h>=5&&h<7.5?"dawn":h>=16.5&&h<19?"sunset":(h>=19||h<5)?"night":"day"}
+function clockLabel(){const h=Math.floor(town.hour)%24,m=Math.floor((town.hour%1)*60);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")}
+function weatherLabel(){const w=WEATHERS[town.weather],ph=phaseOf(town.hour);const phase=ph==="day"?"":PHASES[ph].label+" · ";return w.icon+" "+phase+w.label+" · 街の時刻 "+clockLabel()}
+function eventLabel(){return town.event?("🎪 開催中："+town.event.name+"（中央広場）"):"🎪 次の催しを準備中（中央広場）"}
+function refreshWeatherUi(){$("#weather").textContent=weatherLabel()+" ｜ "+eventLabel()}
+// Rain: single capped Points cloud that follows the player.
+const RAIN_COUNT=isMobile?350:900;
+const rainPos=new Float32Array(RAIN_COUNT*3);
+for(let i=0;i<RAIN_COUNT;i++){rainPos[i*3]=(Math.random()-.5)*56;rainPos[i*3+1]=Math.random()*26;rainPos[i*3+2]=(Math.random()-.5)*56}
+const rainGeo=new THREE.BufferGeometry();
+rainGeo.setAttribute("position",new THREE.BufferAttribute(rainPos,3));
+const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xcfe6f2,size:.14,transparent:true,opacity:.55,depthWrite:false}));
+rain.visible=false;rain.frustumCulled=false;scene.add(rain);
+// Plaza event dressing: banner poles + floating orbs, shown only during events.
+const eventGroup=new THREE.Group();eventGroup.visible=false;scene.add(eventGroup);
+const eventOrbs=[];
+{
+ const cols=[0xe58aa5,0xf2ca82,0x8fd0c2,0x9db8e8,0xc3a6e0,0xf0a868];
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3,x=Math.cos(a)*5.2,z=Math.sin(a)*5.2;
+  cylinder(eventGroup,.05,.05,3.1,mats.wood,x,1.55,z,6);
+  box(eventGroup,.9,.55,.05,mat(cols[i],.6),x,2.75,z,false).lookAt(0,2.75,0);
+  const orb=sphere(eventGroup,.17,new THREE.MeshStandardMaterial({color:cols[i],emissive:cols[i],emissiveIntensity:.55,roughness:.4}),x*.72,2.2,z*.72);
+  orb.castShadow=false;eventOrbs.push(orb);
+ }
+}
+const TOWN_EVENTS=[
+ {name:"朝市",icon:"🧺",hours:[6,11],host:"sol",line:"朝市ですよ！中央広場にいい品が集まってます！"},
+ {name:"作品展示会",icon:"🖼️",hours:[10,17],host:"ren",line:"……広場の展示、悪くない。手触りまで見ていけ。"},
+ {name:"夕方の音楽会",icon:"🎵",hours:[16,20],host:"mira",line:"夕方の音楽会が始まります。広場へどうぞ。"},
+ {name:"星空観察会",icon:"🔭",hours:[19,24],host:"aya",line:"今夜は星がよく見えます。広場で観察会をしましょう。",clearOnly:true},
+ {name:"雨宿りカフェ",icon:"☕",hours:[0,24],host:"leo",line:"雨の日は広場の雨宿りカフェで、温かい飲み物をどうぞ。",rainOnly:true},
+ {name:"小さな交流会",icon:"🤝",hours:[0,24],host:"mira",line:"中央広場で小さな交流会を開いています。気軽にどうぞ。"}
+];
+function pickEvent(){
+ const h=town.hour;
+ const ok=TOWN_EVENTS.filter(e=>{
+  if(e.clearOnly&&town.weather!=="clear")return false;
+  if(e.rainOnly&&town.weather!=="rain")return false;
+  return h>=e.hours[0]&&h<e.hours[1];
+ });
+ return ok.length?ok[Math.floor(Math.random()*ok.length)]:TOWN_EVENTS[TOWN_EVENTS.length-1];
+}
+function startEvent(){
+ town.event=pickEvent();town.eventTimer=110+Math.random()*50; // ~2 min
+ eventGroup.visible=true;refreshWeatherUi();
+ toast(town.event.icon+" 中央広場で「"+town.event.name+"」が始まりました",4200);
+ const host=npcs.find(n=>n.id===town.event.host);
+ if(host&&host.group.position.distanceTo(player.position)<30)showNpcBubble(host,town.event.line);
+}
+function endEvent(){
+ if(town.event)toast("「"+town.event.name+"」は終了しました。また次の催しで会いましょう",3600);
+ town.event=null;town.eventTimer=70+Math.random()*80;eventGroup.visible=false;refreshWeatherUi();
+}
+function pickWeather(){
+ const r=Math.random();
+ const next=r<.5?"clear":r<.8?"cloudy":"rain";
+ if(next!==town.weather){
+  town.weather=next;refreshWeatherUi();
+  toast(WEATHERS[next].icon+" 天気が「"+WEATHERS[next].label+"」に変わりました",3600);
+ }
+}
+const _c1=new THREE.Color(),_c2=new THREE.Color();
+function applyPalette(dt){
+ const ph=phaseOf(town.hour);
+ const base=WEATHERS[town.weather];
+ const p=(ph!=="day"&&town.weather!=="rain")?{...base,...PHASES[ph]}:base;
+ const k=Math.min(1,dt*.6); // gentle ~seconds-long transition
+ scene.background.lerp(_c1.setHex(p.sky),k);
+ scene.fog.color.lerp(_c1.setHex(p.fog),k);
+ scene.fog.density+=(p.fogDensity-scene.fog.density)*k;
+ sun.color.lerp(_c1.setHex(p.sun),k);
+ sun.intensity+=(p.sunI-sun.intensity)*k;
+ hemi.intensity+=(p.hemiI-hemi.intensity)*k;
+ renderer.toneMappingExposure+=(p.exposure-renderer.toneMappingExposure)*k;
+ cloudMat.color.lerp(_c1.setHex(p.cloud),k);
+ cloudMat.opacity+=(p.cloudOpacity-cloudMat.opacity)*k;
+ // Sun arcs with the in-game clock (low at dawn/sunset, moonlight at night).
+ const ang=((town.hour-6)/12)*Math.PI;
+ sun.position.set(Math.cos(ang)*-22,Math.max(4,Math.sin(ang)*26),10);
+}
+let weatherUiTimer=0;
+function updateTown(dt,now){
+ town.hour=(town.hour+dt/45)%24;
+ town.weatherTimer-=dt;
+ if(town.weatherTimer<=0){pickWeather();town.weatherTimer=90+Math.random()*70}
+ town.eventTimer-=dt;
+ if(town.eventTimer<=0){town.event?endEvent():startEvent()}
+ applyPalette(dt);
+ rain.visible=town.weather==="rain";
+ if(rain.visible){
+  rain.position.set(player.position.x,0,player.position.z);
+  const arr=rainGeo.attributes.position.array;
+  for(let i=0;i<RAIN_COUNT;i++){arr[i*3+1]-=dt*17;if(arr[i*3+1]<0)arr[i*3+1]=26}
+  rainGeo.attributes.position.needsUpdate=true;
+ }
+ if(eventGroup.visible){
+  eventGroup.rotation.y+=dt*.12;
+  for(let i=0;i<eventOrbs.length;i++)eventOrbs[i].position.y=2.2+Math.sin(now*.002+i*1.05)*.22;
+ }
+ weatherUiTimer-=dt;
+ if(weatherUiTimer<=0){weatherUiTimer=5;refreshWeatherUi()} // clock text, 5s cadence
+}
+refreshWeatherUi();
+
 // NOVA 1.0: occasional resident-to-resident conversations shown as speech bubbles.
 // Timer-driven and projection only while a bubble is visible, to keep mobile cost low.
 const NPC_EXCHANGES=[
@@ -819,7 +949,8 @@ function animate(now){
   else{el.style.opacity="";el.style.left=Math.max(90,Math.min(innerWidth-90,(bubbleVec.x*.5+.5)*innerWidth))+"px";el.style.top=Math.max(90,Math.min(innerHeight-120,(-bubbleVec.y*.5+.5)*innerHeight))+"px"}
  }
  for(let i=0;i<ripples.length;i++){const p=((now*.00035+i/3)%1);ripples[i].scale.setScalar(.65+p*2.4);ripples[i].material.opacity=.6*(1-p)}
- for(let i=0;i<clouds.length;i++)clouds[i].position.x+=dt*.11;
+ for(let i=0;i<clouds.length;i++){clouds[i].position.x+=dt*.11;if(clouds[i].position.x>75)clouds[i].position.x=-75}
+ updateTown(dt,now);
  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
