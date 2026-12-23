@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.3</title>
+<title>NOVA WORLD — Prototype 1.4</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.3</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.4</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.3</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.4</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -183,8 +183,8 @@ function toast(s,ms=2100){const t=$("#toast");t.textContent=s;t.style.display="b
 $("#credits").textContent=state.credits;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bb4c4);
-scene.fog = new THREE.FogExp2(0x9bb4c4, 0.008);
+scene.background = new THREE.Color(0xf2b98a);
+scene.fog = new THREE.FogExp2(0xe8b48f, 0.0075);
 const camera = new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,210);
 // Mobile performance tuning from 0.9, retained in 1.0 (visual quality kept on desktop).
 const isMobile = matchMedia("(pointer:coarse)").matches || innerWidth < 820;
@@ -199,11 +199,11 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.05;
 $("#world").appendChild(renderer.domElement);
 
-const hemi=new THREE.HemisphereLight(0xdff7ff,0x52604a,2.1);scene.add(hemi);
+const hemi=new THREE.HemisphereLight(0xffe3c2,0x44583f,2.0);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5b8,3.0);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(isMobile?512:1024,isMobile?512:1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;sun.shadow.bias=-0.0003;scene.add(sun);
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const mats={
- grass:mat(0x5e8277), path:mat(0x899da7), stone:mat(0xa4b3b6), wall:mat(0xd9d4c4), dark:mat(0x2c4650), roof:mat(0x426a6b), glass:mat(0x7eb8bd,.3,.2),
+ grass:mat(0x4f7d5e), path:mat(0xa79a8c), stone:mat(0xcabfa8), wall:mat(0xd9d4c4), dark:mat(0x2c4650), roof:mat(0x426a6b), glass:mat(0x7eb8bd,.3,.2),
  wood:mat(0x9c7954), leaf:mat(0x4f826b), gold:mat(0xe5bc69,.4,.2), white:mat(0xf0eee3), blue:mat(0x77b8c9), pink:mat(0xc78c92), purple:mat(0x9783b8)
 };
 function box(parent,w,h,d,material,x,y,z,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m}
@@ -254,7 +254,7 @@ let seed=21977;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/429
 const decor=new THREE.Group();scene.add(decor);
 const paving=mat(0xb9b0a0),curb=mat(0xded8c7),metal=mat(0x425b60,.46,.48),flowerPink=mat(0xd8919a),flowerGold=mat(0xecc77c),bark=mat(0x6c5543);
 // Four district avenues with polished pavement and clear curbs.
-const roadMat=mat(0x566b78,.91),walkMat=mat(0xa9b8bc,.92),stripeMat=mat(0xe1e6dc,.8);
+const roadMat=mat(0x6b6a72,.91),walkMat=mat(0xc4b49c,.92),stripeMat=mat(0xe1e6dc,.8);
 for(const [w,d,x,z] of [[8,62,0,0],[62,8,0,0]]){
  const r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMat);r.rotation.x=-Math.PI/2;r.position.set(x,.034,z);decor.add(r);
 }
@@ -268,7 +268,7 @@ for(let v=-28;v<29;v+=2.2){
  box(decor,1.8,.12,.17,walkMat,v,.095,s*4.15,false);
  }}
 // Modern lamp posts; use emissive globes instead of costly point lights.
-const lampGlow=new THREE.MeshStandardMaterial({color:0xffdf9c,emissive:0xffc46c,emissiveIntensity:1.25,roughness:.45});
+const lampGlow=new THREE.MeshStandardMaterial({color:0xffe2a8,emissive:0xffb85c,emissiveIntensity:1.6,roughness:.45});
 function streetLamp(x,z){const g=new THREE.Group();g.position.set(x,0,z);decor.add(g);
  cylinder(g,.10,.16,2.8,metal,0,1.4,0,10);
  sphere(g,.27,lampGlow,0,2.95,0);
@@ -302,11 +302,11 @@ const rippleMat=new THREE.MeshBasicMaterial({color:0xdafaff,transparent:true,opa
 const ripples=[];
 for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.RingGeometry(.38,.42,40),rippleMat.clone());r.rotation.x=-Math.PI/2;r.position.set(0,.584+i*.002,0);fountain.add(r);ripples.push(r)}
 // NOVA 0.3 — four connected districts. Lightweight geometry; no external assets.
-const facade=mat(0xd8e2e5,.64,.16),titanium=mat(0x506777,.38,.7),darkGlass=mat(0x4b8398,.19,.48);
-const warmGlass=new THREE.MeshStandardMaterial({color:0x9ab8bd,metalness:.24,roughness:.23,emissive:0x173d4b,emissiveIntensity:.22});
+const facade=mat(0xe6ddd2,.55,.18),titanium=mat(0x5d7484,.32,.72),darkGlass=mat(0x6fa8bc,.14,.55);
+const warmGlass=new THREE.MeshStandardMaterial({color:0xffd9a0,metalness:.2,roughness:.25,emissive:0xff9d45,emissiveIntensity:.55});
 const emissiveTrim=new THREE.MeshStandardMaterial({color:0x6cd4e2,emissive:0x31a9c0,emissiveIntensity:.65,metalness:.25,roughness:.35});
-const parkGround=mat(0x507e68),pondMat=new THREE.MeshStandardMaterial({color:0x478ea1,metalness:.18,roughness:.2,transparent:true,opacity:.88});
-const wallLight=new THREE.MeshStandardMaterial({color:0xffdfab,emissive:0xffb968,emissiveIntensity:.55});
+const parkGround=mat(0x3f7350),pondMat=new THREE.MeshStandardMaterial({color:0x3f8ea6,metalness:.2,roughness:.16,transparent:true,opacity:.9,emissive:0x14424e,emissiveIntensity:.25});
+const wallLight=new THREE.MeshStandardMaterial({color:0xffe0ae,emissive:0xffa64d,emissiveIntensity:.9});
 function modernTower(x,z,w,d,h,style=0){
  const g=new THREE.Group();g.position.set(x,0,z);decor.add(g);
  const main=style%2?facade:titanium;
@@ -314,7 +314,7 @@ function modernTower(x,z,w,d,h,style=0){
  box(g,w+.12,.28,d+.12,mat(0x304b59,.35,.6),0,h+.12,0,false);
  for(let y=1.4;y<h-1;y+=1.65){
   for(let xx=-w/2+0.62;xx<w/2-.1;xx+=1.13){
-   box(g,.78,1.12,.045,(Math.round(xx*3+y)%4===0?warmGlass:darkGlass),xx,y,d/2+.028,false);
+   box(g,.78,1.12,.045,(Math.round(xx*3+y)%3===0?warmGlass:darkGlass),xx,y,d/2+.028,false);
    box(g,.78,1.12,.045,darkGlass,xx,y,-d/2-.028,false);
   }
   box(g,w+.1,.075,d+.1,facade,0,y+.65,0,false);
@@ -348,8 +348,8 @@ function residence(x,z,rot=0){
 function cityTree(x,z,s=1){
  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);decor.add(g);
  cylinder(g,.14,.23,2.1,mat(0x715d49),0,1.05,0,7);
- const leaf=mat(0x417b6d);
- sphere(g,.85,leaf,0,2.42,0);sphere(g,.62,leaf,.53,2.6,.12);sphere(g,.62,leaf,-.5,2.7,-.12);
+ const leaf=mat(0x2f6b46),leaf2=mat(0x4c8a52);
+ sphere(g,.85,leaf,0,2.42,0);sphere(g,.62,leaf2,.53,2.6,.12);sphere(g,.62,leaf,-.5,2.7,-.12);sphere(g,.45,leaf2,.1,3.05,-.2);
 }
 function districtMarker(x,z,color){
  const g=new THREE.Group();g.position.set(x,0,z);decor.add(g);
@@ -383,6 +383,99 @@ for(let i=0;i<18;i++){
 }
 // Repeated planted strips soften the avenues.
 for(let z=-27;z<=27;z+=7){if(Math.abs(z)<8)continue;cityTree(-5.6,z,.65);cityTree(5.6,z,.65)}
+// NOVA 1.4: scenery toward the final-image concept — sunset sky, glowing
+// plaza, sail-shaped glass landmark, warm window light, green nature
+// district with a waterfall, permanent banners and floating orbs.
+// Save-free and light-free: emissive/basic materials and shared low-poly
+// geometry only, so the save format and mobile budget are untouched.
+// Gradient sky dome (one draw call); colors follow the town palette.
+const skyUniforms={top:{value:new THREE.Color(0x7d8fc4)},bottom:{value:new THREE.Color(0xf7c489)}};
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(190,20,12),new THREE.ShaderMaterial({
+ side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyUniforms,
+ vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+ fragmentShader:"uniform vec3 top;uniform vec3 bottom;varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.6+.18,0.0,1.0);gl_FragColor=vec4(mix(bottom,top,pow(h,.75)),1.0);}"
+}));
+scene.add(skyDome);
+// Soft sun glow sprite (canvas radial gradient, no external asset).
+const glowCanvas=document.createElement("canvas");glowCanvas.width=glowCanvas.height=128;
+{const ctx=glowCanvas.getContext("2d");const gr=ctx.createRadialGradient(64,64,2,64,64,64);
+ gr.addColorStop(0,"rgba(255,236,200,1)");gr.addColorStop(.35,"rgba(255,190,110,.55)");gr.addColorStop(1,"rgba(255,160,80,0)");
+ ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);}
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(glowCanvas),transparent:true,opacity:.9,depthWrite:false,fog:false}));
+sunGlow.scale.setScalar(58);scene.add(sunGlow);
+// Central plaza: warm concentric light rings + fountain light arcs.
+const plazaGlowMat=new THREE.MeshBasicMaterial({color:0xffc98a,transparent:true,opacity:.75,depthWrite:false});
+for(const r of [3.1,4.6,5.85]){
+ const ring=new THREE.Mesh(new THREE.RingGeometry(r-.07,r+.07,56),plazaGlowMat);
+ ring.rotation.x=-Math.PI/2;ring.position.y=.045;decor.add(ring);
+}
+const arcMat=new THREE.MeshBasicMaterial({color:0xbfe6f2,transparent:true,opacity:.5,depthWrite:false});
+for(let i=0;i<4;i++){
+ const arc=new THREE.Mesh(new THREE.TorusGeometry(1.25,.028,6,20,Math.PI),arcMat);
+ arc.position.y=.62;arc.rotation.y=i*Math.PI/4;fountain.add(arc);
+}
+sphere(fountain,.16,lampGlow,0,1.98,0).castShadow=false;
+// Permanent plaza banners + floating orbs (events add their own inner set).
+const plazaOrbs=[];
+{
+ const cols=[0xe58aa5,0xf2ca82,0x8fd0c2,0x9db8e8,0xc3a6e0,0xf0a868];
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3+Math.PI/6,x=Math.cos(a)*7.1,z=Math.sin(a)*7.1;
+  cylinder(decor,.045,.045,3.4,titanium,x,1.7,z,6).castShadow=false;
+  const flag=box(decor,.95,.6,.04,new THREE.MeshStandardMaterial({color:cols[i],roughness:.6,emissive:cols[i],emissiveIntensity:.18,side:THREE.DoubleSide}),x,3.05,z,false);
+  flag.lookAt(0,3.05,0);plazaOrbs.push({flag,phase:i*1.05});
+  const orb=sphere(decor,.15,new THREE.MeshStandardMaterial({color:0xffe2a8,emissive:0xffb85c,emissiveIntensity:1.1,roughness:.4}),x*.86,2.35,z*.86);
+  orb.castShadow=false;plazaOrbs.push({orb,phase:i*1.05,baseY:2.35});
+ }
+}
+// Landmark: sail-shaped glass tower with lit rings, spire and sky bridge.
+{
+ const g=new THREE.Group();g.position.set(21,0,-33);decor.add(g);
+ const sailGlass=new THREE.MeshStandardMaterial({color:0x9fc9d8,metalness:.35,roughness:.12,transparent:true,opacity:.82,emissive:0x2c5a6e,emissiveIntensity:.35});
+ const sail=new THREE.Mesh(new THREE.CylinderGeometry(.7,4.6,30,14,1),sailGlass);
+ sail.position.y=15;sail.scale.set(1,1,.55);g.add(sail);
+ const sail2=new THREE.Mesh(new THREE.CylinderGeometry(.5,3.1,21,12,1),sailGlass);
+ sail2.position.set(5.2,10.5,1.5);sail2.scale.set(1,1,.55);g.add(sail2);
+ for(let i=0;i<6;i++){
+  const y=3.5+i*4.6,r=4.6-(y/30)*3.9;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.07,6,28),wallLight);
+  ring.rotation.x=Math.PI/2;ring.position.y=y;ring.scale.set(1,.55,1);g.add(ring);
+ }
+ cylinder(g,.05,.16,7,titanium,0,33.2,0,6).castShadow=false;
+ sphere(g,.34,lampGlow,0,36.8,0).castShadow=false;
+ const bridge=new THREE.Mesh(new THREE.TorusGeometry(9,.32,6,20,Math.PI*.62),facade);
+ bridge.position.set(-8.5,13.5,3);bridge.rotation.z=Math.PI*.19;g.add(bridge);
+ box(g,10,.5,7,facade,0,.25,0,false);
+}
+// Nature district: rocky cliff, waterfall streaks, stream and stepping stones.
+const waterfallStreaks=[];
+{
+ const rock=mat(0x6d7268,.95),rock2=mat(0x59665c,.95);
+ for(const [x,y,z,s] of [[-24.5,1.6,-25.5,2.6],[-21.5,2.3,-26.5,3.2],[-18.5,1.4,-26,2.2],[-22.8,3.6,-27,2.4],[-20,4.4,-27.6,1.9]]){
+  const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),Math.random()<.5?rock:rock2);
+  m.position.set(x,y,z);m.scale.y=.72;m.rotation.set(x,z,y);m.castShadow=false;m.receiveShadow=true;decor.add(m);
+ }
+ const fallMat=new THREE.MeshBasicMaterial({color:0xcfeef7,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});
+ for(const [x,w] of [[-22.6,1.5],[-21.2,1.1],[-19.9,.8]]){
+  const fall=new THREE.Mesh(new THREE.PlaneGeometry(w,5.6),fallMat);
+  fall.position.set(x,2.9,-24.4);fall.rotation.x=.1;decor.add(fall);
+ }
+ const streakMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.65,depthWrite:false});
+ for(let i=0;i<9;i++){
+  const st=new THREE.Mesh(new THREE.PlaneGeometry(.09,1.1),streakMat);
+  st.position.set(-22.9+(i%5)*.55,1+((i*1.7)%4.6),-24.25);decor.add(st);
+  waterfallStreaks.push({mesh:st,speed:2.6+(i%3)*.7});
+ }
+ const stream=new THREE.Mesh(new THREE.PlaneGeometry(2.4,9),pondMat);
+ stream.rotation.x=-Math.PI/2;stream.rotation.z=.5;stream.position.set(-14.5,.065,-14.5);decor.add(stream);
+ for(let i=0;i<5;i++)cylinder(decor,.42,.5,.14,mat(0x9aa294),-16.5+i*1.15,.1,-16.8+i*.95,8).castShadow=false;
+ for(const [x,z,s] of [[-28,-14,1.15],[-10,-21,1.05],[-13,-28,1.2],[-27,-29,1],[-8.5,-11,.9]])cityTree(x,z,s);
+ const bush=mat(0x35684a);
+ for(const [x,z] of [[-24,-12],[-12,-13],[-25,-21],[-10,-25],[-15,-8.5]]){
+  const b=sphere(decor,.65,bush,x,.45,z);b.scale.y=.65;b.castShadow=false;
+ }
+}
+
 // avatar
 const player=new THREE.Group();scene.add(player);player.position.set(0,0,8);
 const avatarMat=mat(0x243e4b),skin=mat(0xd5aa86),cape=mat(0xb7ead8);
@@ -801,7 +894,7 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.3</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、ときどき住人同士でも会話します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.4</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、ときどき住人同士でも会話します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
   const q=questDef(n.id);
@@ -894,14 +987,14 @@ const keys={};addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});ad
 // Mobile budget: one Points cloud for rain (capped), color lerps only,
 // no extra lights, and timers instead of per-frame DOM writes.
 const WEATHERS={
- clear:{label:"晴れ",icon:"☀️",sky:0x9fc7dd,fog:0xa8c6d4,fogDensity:.006,sun:0xffe5b8,sunI:3.0,hemiI:2.1,exposure:1.05,cloud:0xf5f4eb,cloudOpacity:.5},
- cloudy:{label:"曇り",icon:"☁️",sky:0x93a5ad,fog:0x9aa9ae,fogDensity:.010,sun:0xe8e2d2,sunI:1.9,hemiI:1.75,exposure:.98,cloud:0xd8dde0,cloudOpacity:.8},
- rain:{label:"雨",icon:"🌧️",sky:0x667985,fog:0x74868f,fogDensity:.016,sun:0xc9d2d6,sunI:1.25,hemiI:1.45,exposure:.92,cloud:0xaeb9be,cloudOpacity:.92}
+ clear:{label:"晴れ",icon:"☀️",sky:0x8fb8d8,fog:0xc4cdd2,fogDensity:.0055,sun:0xffe9c4,sunI:3.0,hemiI:2.05,exposure:1.06,cloud:0xfff6e8,cloudOpacity:.45,skyTop:0x6f9fd0,skyBottom:0xf6d9ae,glow:.55,lamp:.8},
+ cloudy:{label:"曇り",icon:"☁️",sky:0x93a5ad,fog:0xa8a9a4,fogDensity:.0095,sun:0xf0e2c8,sunI:1.9,hemiI:1.75,exposure:.98,cloud:0xe6ded2,cloudOpacity:.78,skyTop:0x8296a8,skyBottom:0xd8c4ac,glow:.3,lamp:1.0},
+ rain:{label:"雨",icon:"🌧️",sky:0x667985,fog:0x74868f,fogDensity:.015,sun:0xd8d2c2,sunI:1.25,hemiI:1.45,exposure:.92,cloud:0xaeb9be,cloudOpacity:.9,skyTop:0x55697a,skyBottom:0x8b979c,glow:.12,lamp:1.35}
 };
 const PHASES={
- dawn:{label:"朝焼け",sky:0xe8b48f,fog:0xd9b49c,fogDensity:.009,sun:0xffc38a,sunI:2.2,hemiI:1.7,exposure:1.0},
- sunset:{label:"夕焼け",sky:0xe99a6b,fog:0xd99a7d,fogDensity:.010,sun:0xff9a52,sunI:2.0,hemiI:1.45,exposure:1.02},
- night:{label:"夜",sky:0x16263a,fog:0x1b2c40,fogDensity:.013,sun:0x9db8dd,sunI:.55,hemiI:.85,exposure:.9}
+ dawn:{label:"朝焼け",sky:0xf0b183,fog:0xe3b493,fogDensity:.008,sun:0xffbe78,sunI:2.3,hemiI:1.75,exposure:1.03,cloud:0xffd9c2,cloudOpacity:.5,skyTop:0x8d9cc8,skyBottom:0xffc98f,glow:1,lamp:1.25},
+ sunset:{label:"夕焼け",sky:0xf09a63,fog:0xe0a37c,fogDensity:.0085,sun:0xff9448,sunI:2.15,hemiI:1.5,exposure:1.05,cloud:0xffc4a3,cloudOpacity:.55,skyTop:0x6d7fb8,skyBottom:0xffb066,glow:1,lamp:1.5},
+ night:{label:"夜",sky:0x16263a,fog:0x1e3044,fogDensity:.012,sun:0x9db8dd,sunI:.55,hemiI:.9,exposure:.92,cloud:0x5d718c,cloudOpacity:.6,skyTop:0x101f38,skyBottom:0x33506e,glow:.18,lamp:1.9}
 };
 const town={
  // In-game clock starts at the player's local time, then advances
@@ -988,9 +1081,19 @@ function applyPalette(dt){
  renderer.toneMappingExposure+=(p.exposure-renderer.toneMappingExposure)*k;
  cloudMat.color.lerp(_c1.setHex(p.cloud),k);
  cloudMat.opacity+=(p.cloudOpacity-cloudMat.opacity)*k;
+ skyUniforms.top.value.lerp(_c1.setHex(p.skyTop),k);
+ skyUniforms.bottom.value.lerp(_c1.setHex(p.skyBottom),k);
+ sunGlow.material.opacity+=(p.glow-sunGlow.material.opacity)*k;
+ // Warm window/lamp light blooms at dusk and night (emissive only).
+ lampGlow.emissiveIntensity+=(p.lamp*1.15-lampGlow.emissiveIntensity)*k;
+ warmGlass.emissiveIntensity+=(p.lamp*.62-warmGlass.emissiveIntensity)*k;
+ wallLight.emissiveIntensity+=(p.lamp*.8-wallLight.emissiveIntensity)*k;
+ plazaGlowMat.opacity+=(Math.min(1,p.lamp*.62)-plazaGlowMat.opacity)*k;
  // Sun arcs with the in-game clock (low at dawn/sunset, moonlight at night).
  const ang=((town.hour-6)/12)*Math.PI;
  sun.position.set(Math.cos(ang)*-22,Math.max(4,Math.sin(ang)*26),10);
+ sunGlow.position.copy(sun.position).normalize().multiplyScalar(165);
+ sunGlow.position.y=Math.max(6,sunGlow.position.y);
 }
 let weatherUiTimer=0;
 function updateTown(dt,now){
@@ -1010,6 +1113,14 @@ function updateTown(dt,now){
  if(eventGroup.visible){
   eventGroup.rotation.y+=dt*.12;
   for(let i=0;i<eventOrbs.length;i++)eventOrbs[i].position.y=2.2+Math.sin(now*.002+i*1.05)*.22;
+ }
+ for(const o of plazaOrbs){
+  if(o.orb)o.orb.position.y=o.baseY+Math.sin(now*.0018+o.phase)*.18;
+  if(o.flag)o.flag.rotation.z=Math.sin(now*.0022+o.phase)*.07;
+ }
+ for(const w of waterfallStreaks){
+  w.mesh.position.y-=dt*w.speed;
+  if(w.mesh.position.y<.4)w.mesh.position.y=5.4;
  }
  weatherUiTimer-=dt;
  if(weatherUiTimer<=0){weatherUiTimer=5;refreshWeatherUi()} // clock text, 5s cadence
