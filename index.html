@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.1</title>
+<title>NOVA WORLD — Prototype 1.2</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.1</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.2</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.1</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.2</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -667,10 +667,10 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.1</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは仕事・散歩・休憩を繰り返し、ときどき住人同士でも会話します。話しかけるほど記憶と好感度が育ちます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.2</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて、朝は仕事場、昼は中央広場、夕方は交流、夜は住宅地区へと生活リズムを刻みます。ときどき住人同士でも会話します。話しかけるほど記憶と好感度が育ちます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
-  html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)} · ${n.activity}<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
+  html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)}<br>いま：${escapeHtml(n.activity)}（${escapeHtml(n.place||'街の中')}）<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
  }
  html+='<p class="small">実際の生成AI、他プレイヤーとの共有は未実装です。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
@@ -879,6 +879,92 @@ function updateTown(dt,now){
 }
 refreshWeatherUi();
 
+// NOVA 1.2: residents live by the town clock.
+// Save-free like 1.1: routines are derived from town.hour only, so the
+// "nova-world-save" format, backups and cloud saves are untouched.
+// Mobile budget: five lerps per frame, no extra lights or DOM writes;
+// activity text updates only when the time slot changes.
+const ROUTINE_SLOTS=[
+ {key:"morning",from:5,to:7,label:"朝の支度"},
+ {key:"workAm",from:7,to:11,label:"午前の仕事"},
+ {key:"lunch",from:11,to:14,label:"昼の広場"},
+ {key:"workPm",from:14,to:17,label:"午後の仕事"},
+ {key:"evening",from:17,to:20,label:"夕方の交流"},
+ {key:"nightHome",from:20,to:23,label:"夜の帰宅"},
+ {key:"sleep",from:23,to:29,label:"就寝"} // 23-24 and 0-5 (hour+24)
+];
+function routineSlot(hour){
+ const h=hour<5?hour+24:hour;
+ return ROUTINE_SLOTS.find(s=>h>=s.from&&h<s.to)||ROUTINE_SLOTS[1];
+}
+// Per-resident spots: work = their post, plaza/evening = central plaza,
+// home = residential district (south-west). Activities + a spoken line.
+const ROUTINES={
+ mira:{work:[-3,2],plaza:[-2.2,1.2],evening:[-3.4,-1.5],home:[-14,13],
+  act:{morning:"案内の支度中",workAm:"中央広場で案内中",lunch:"広場で昼休み中",workPm:"街の案内中",evening:"住人と交流中",nightHome:"住宅地区でくつろぎ中",sleep:"自宅で就寝中"},
+  line:{morning:"おはようございます。今日も街を案内しますね。",lunch:"昼は広場がにぎわいます。ひと休みしましょう。",evening:"夕方の広場は、みんなの交流の時間です。",nightHome:"今日もお疲れさまでした。ゆっくり休みましょう。"}},
+ ren:{work:[-10,-3],plaza:[2.6,2.4],evening:[3.6,-2.6],home:[-19,16],
+  act:{morning:"工房の準備中",workAm:"工房で制作中",lunch:"広場で昼休み中",workPm:"工房で仕上げ中",evening:"作品を見せ合い中",nightHome:"住宅地区で休憩中",sleep:"自宅で就寝中"},
+  line:{morning:"……朝の光は、素材がよく見える。",lunch:"昼だ。手を止めて、目を休める。",evening:"夕方は作品の見せ合いだ。悪くない時間だ。",nightHome:"今日の仕事はここまでだ。"}},
+ sol:{work:[9,-3],plaza:[3.2,-1.2],evening:[1.8,3.6],home:[-12,17],
+  act:{morning:"店開きの準備中",workAm:"マーケットで商売中",lunch:"広場で昼の商い中",workPm:"マーケットで接客中",evening:"広場で交流中",nightHome:"住宅地区でくつろぎ中",sleep:"自宅で就寝中"},
+  line:{morning:"おはようございます！今日もいい品がそろってますよ。",lunch:"昼の広場は商売のチャンスです！",evening:"夕方の交流で、明日の商いの種を拾います。",nightHome:"今日もいい出会いがありました。"}},
+ aya:{work:[-17,-17],plaza:[-3.2,3.4],evening:[-1.6,-3.6],home:[-16,11],
+  act:{morning:"朝の観察中",workAm:"自然地区で研究中",lunch:"広場の木陰で昼休み中",workPm:"自然地区で記録中",evening:"夕空を観察中",nightHome:"住宅地区で休憩中",sleep:"自宅で就寝中"},
+  line:{morning:"朝の自然は、静かに目覚めていきますね。",lunch:"昼は木陰で、風の音を聞きましょう。",evening:"夕空の色が変わる時間です。観察しましょう。",nightHome:"夜は、星と一緒に休む時間です。"}},
+ leo:{work:[-17,15],plaza:[1.2,-3.4],evening:[-4.2,2.2],home:[-18,14],
+  act:{morning:"暮らしの支度中",workAm:"住宅地区で暮らしの工夫中",lunch:"広場で昼休み中",workPm:"近所のお手伝い中",evening:"みんなと交流中",nightHome:"自宅でくつろぎ中",sleep:"自宅で就寝中"},
+  line:{morning:"おはようございます。朝の支度は暮らしの基本ですね。",lunch:"昼は広場で、みんなとひと休みです。",evening:"夕方は近所づきあいの時間ですね。",nightHome:"家に帰って、ほっとひと息です。"}}
+};
+const PLACE_LABEL={morning:"住宅地区",workAm:"仕事場",lunch:"中央広場",workPm:"仕事場",evening:"中央広場",nightHome:"住宅地区",sleep:"住宅地区（自宅）"};
+let currentSlotKey=null;
+function routineTarget(n,slotKey){
+ const r=ROUTINES[n.id];
+ if(slotKey==="lunch")return r.plaza;
+ if(slotKey==="evening")return r.evening;
+ if(slotKey==="workAm"||slotKey==="workPm")return r.work;
+ return r.home; // morning / nightHome / sleep
+}
+function applyRoutineSlot(slot,announce){
+ currentSlotKey=slot.key;
+ for(const n of npcs){
+  n.activity=ROUTINES[n.id].act[slot.key];
+  n.place=slot.key==="workAm"||slot.key==="workPm"
+    ? ({mira:"中央広場",ren:"工房",sol:"マーケット",aya:"自然地区",leo:"住宅地区"})[n.id]
+    : PLACE_LABEL[slot.key];
+ }
+ if(announce){
+  // One nearby resident speaks the new time of day; no spam.
+  const near=npcs.filter(n=>ROUTINES[n.id].line[slot.key]&&n.group.position.distanceTo(player.position)<30)
+                 .sort((a,b)=>a.group.position.distanceTo(player.position)-b.group.position.distanceTo(player.position))[0];
+  if(near&&!document.hidden&&!$("#dialogBackdrop").classList.contains("open"))showNpcBubble(near,ROUTINES[near.id].line[slot.key]);
+ }
+}
+function updateRoutines(dt,now){
+ const slot=routineSlot(town.hour);
+ if(slot.key!==currentSlotKey)applyRoutineSlot(slot,currentSlotKey!==null);
+ for(const n of npcs){
+  n.halo.rotation.z+=dt*.4;
+  const [tx,tz]=routineTarget(n,slot.key);
+  // Gentle wander around the spot; sleeping residents barely move.
+  const wander=slot.key==="sleep"?.15:slot.key==="lunch"||slot.key==="evening"?.9:.55;
+  const t=now*.00022+n.phase;
+  const gx=tx+Math.cos(t)*wander,gz=tz+Math.sin(t*1.3)*wander;
+  const dx=gx-n.group.position.x,dz=gz-n.group.position.z;
+  const dist=Math.hypot(dx,dz);
+  const speed=slot.key==="sleep"?.35:1.55; // unhurried walking pace
+  if(dist>.05){
+   const step=Math.min(dist,speed*dt);
+   n.group.position.x+=dx/dist*step;
+   n.group.position.z+=dz/dist*step;
+   if(dist>1.2)n.group.rotation.y=Math.atan2(dx,dz); // face travel direction
+   else n.group.lookAt(player.position.x,0,player.position.z);
+  }else{
+   n.group.lookAt(player.position.x,0,player.position.z);
+  }
+ }
+}
+
 // NOVA 1.0: occasional resident-to-resident conversations shown as speech bubbles.
 // Timer-driven and projection only while a bubble is visible, to keep mobile cost low.
 const NPC_EXCHANGES=[
@@ -932,16 +1018,7 @@ function animate(now){
  const targetYaw=state.yaw;const camDist=7.2,camHeight=4.1;
  const desired=new THREE.Vector3(player.position.x-Math.sin(targetYaw)*camDist,player.position.y+camHeight,player.position.z-Math.cos(targetYaw)*camDist);
  camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.2,player.position.z);
- for(const n of npcs){
-  n.halo.rotation.z+=dt*.4;
-  const t=(now-societyStart)*.00011+n.phase;
-  const phase=(Math.floor(t/1.5)%3);
-  n.activity=["仕事中","散歩中","休憩中"][phase];
-  const r=phase===1?2.4:phase===2?.65:1.1;
-  n.group.position.x=n.homeX+Math.cos(t*2.1)*r;
-  n.group.position.z=n.homeZ+Math.sin(t*2.1)*r;
-  n.group.lookAt(player.position.x,0,player.position.z);
- }
+ updateRoutines(dt,now); // NOVA 1.2: life rhythm by town clock
  if(bubbleNpc){
   bubbleVec.copy(bubbleNpc.group.position);bubbleVec.y=2.35;bubbleVec.project(camera);
   const el=$("#npcBubble");
