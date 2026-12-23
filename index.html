@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.2</title>
+<title>NOVA WORLD — Prototype 1.3</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.2</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.3</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -65,7 +65,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
   <button class="action" id="inventoryBtn">▦ マイ作品</button>
 </div>
 <div id="drawer" class="panel"></div>
-<div id="bottomNote">左パッドで移動 · マイ土地で建築 · ミッションでNOVAを獲得</div>
+<div id="bottomNote">左パッドで移動 · 住人のお願いを手伝う · ミッションでNOVAを獲得</div>
 <div id="dialogBackdrop"><div id="dialog" class="panel"></div></div>
 <div id="toast"></div>
 <div id="npcBubble" aria-live="polite"></div>
@@ -124,7 +124,7 @@ async function cloudLoad(){
   if(!data){alert("クラウドに保存データがまだありません。\n先に「現在の世界をクラウドに保存」を押してください。");return}
   const d=validateBackup({format:"nova-world-save",version:1,data:data.save_data});
   if(!confirm("クラウド保存（保存日時: "+cloudDateTime(data.updated_at)+"）を読み込むと、この端末の現在のデータを上書きします。先にJSONバックアップを取ることをおすすめします。続けますか？")){toast("読み込みを中止しました。端末のデータは変わっていません",4000);return}
-  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43}}));
+  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{}}));
   alert("✅ クラウドから復元しました（保存日時: "+cloudDateTime(data.updated_at)+"）。\n画面を再読み込みします。");
   location.reload();
  }catch(e){alert("❌ クラウドから読み込めませんでした。\n理由："+cloudError(e)+"\n端末のデータは変わっていません。")}finally{cloudBusy=false}
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.2</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.3</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -163,7 +163,7 @@ function cloudPanel(){
 }
 
 const state = {
- missions: {}, visited: {}, plot: {x:43,z:43},
+ missions: {}, visited: {}, plot: {x:43,z:43}, quests: {},
  credits: 100,
  items: [],
  sold: [],
@@ -176,9 +176,9 @@ const state = {
 }
 try {
  const saved = JSON.parse(localStorage.getItem("nova-world-save") || "null");
- if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43}}
+ if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{}}
 } catch(e){}
-function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot}))}catch(e){};$("#credits").textContent=state.credits}
+function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests}))}catch(e){};$("#credits").textContent=state.credits}
 function toast(s,ms=2100){const t=$("#toast");t.textContent=s;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",ms)}
 $("#credits").textContent=state.credits;
 
@@ -494,11 +494,12 @@ function talk(){
  leo:`こんにちは、LEOです。住宅地区で暮らしています。${remembered||"この街で新しい暮らしを始めました。"}${warm}「${n.catchphrase}」。暮らしの工夫なら任せてください。`
  }[n.id];
  const chips=n.topics.map(t=>`<button class="chip" data-topic="${escapeHtml(t.label)}">${escapeHtml(t.label)}</button>`).join("");
- $("#dialog").innerHTML=`<h2>${n.name} <span class="small">· ${n.role} · ${escapeHtml(n.trait)}</span></h2><p class="small">好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）· 会話 ${mem.count}回${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</p><div id="chatLog"><div class="msg">${escapeHtml(n.name+"："+intro)}</div></div><div class="row"><input id="chatInput" placeholder="住人に話しかける…" maxlength="180"><button class="primary" id="sendChat">送信</button></div><div class="chips">${chips}</div><button id="closeDialog" style="width:100%;margin-top:8px">閉じる</button>`;
+ $("#dialog").innerHTML=`<h2>${n.name} <span class="small">· ${n.role} · ${escapeHtml(n.trait)}</span></h2><p class="small">好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）· 会話 ${mem.count}回${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</p><div id="chatLog"><div class="msg">${escapeHtml(n.name+"："+intro)}</div></div><div id="questBox">${questHtml(n)}</div><div class="row"><input id="chatInput" placeholder="住人に話しかける…" maxlength="180"><button class="primary" id="sendChat">送信</button></div><div class="chips">${chips}</div><button id="closeDialog" style="width:100%;margin-top:8px">閉じる</button>`;
  $("#dialogBackdrop").classList.add("open");
  $("#sendChat").onclick=()=>sendChat(n);
  $("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat(n)});
  $("#dialog").querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#chatInput").value=b.dataset.topic+"について聞きたい";sendChat(n)});
+ bindQuestButtons(n);
  $("#closeDialog").onclick=()=>$("#dialogBackdrop").classList.remove("open");
 }
 function sendChat(n){
@@ -507,7 +508,9 @@ function sendChat(n){
  const mem=npcMemory(n);
  const topic=detectTopic(n,text);
  let reply;
- if(/ありがとう|助か|嬉し/.test(text))reply={
+ if(/お願い|クエスト|困|手伝|依頼/.test(text)){const q=questDef(n.id),qs=questState(q.id);
+  reply=qs.status==="done"?q.doneLine:qs.status==="ready"?`お願い「${q.title}」、もうできましたか？下の「報告する」ボタンで教えてください。`:qs.status==="active"?`お願い「${q.title}」は進行中です。${q.detail}（${Math.min(qs.progress,q.goal)}/${q.goal}）よろしくお願いします。`:`実はお願いがあります。「${q.title}」です。${q.request} 下のボタンから引き受けてもらえると嬉しいです。`;}
+ else if(/ありがとう|助か|嬉し/.test(text))reply={
   mira:"どういたしまして！案内人として、そう言ってもらえるのが一番の報酬です。",
   ren:"……うむ。役に立ったなら、それでいい。",
   sol:"こちらこそありがとうございます！またマーケットに寄ってくださいね。",
@@ -538,7 +541,7 @@ function createPanel(){
  $("#generate").onclick=()=>{
   const text=$("#prompt").value.trim();if(!text){toast("作りたいものを入力してください");return}
   const type=inferType(text),color=colorFor(text),item={id:"i"+Date.now(),name:text,type,color,price:20,placed:true,x:player.position.x+Math.sin(player.rotation.y)*2.2,z:player.position.z+Math.cos(player.rotation.y)*2.2};
-  state.items.push(item);placeCreated(item,true);missionEvent("create",type);save();renderInventory();
+  state.items.push(item);placeCreated(item,true);missionEvent("create",type);if(insidePlot(item.x,item.z))questEvent("plot","any");save();renderInventory();
   toast("作品を生成しました！ マイ作品から出品できます。");
   openDrawer(`<h2>作品が完成しました</h2><p>「${escapeHtml(text)}」を街に配置しました。マーケットから出品できます。</p><button class="primary" id="toInventory" style="width:100%">マイ作品を見る</button><button id="again" style="width:100%;margin-top:8px">続けて創作</button>`);
   $("#toInventory").onclick=renderInventory;$("#again").onclick=createPanel;
@@ -553,7 +556,7 @@ function renderInventory(){
  for(const it of state.items){const listed=it.listed;html+=`<div class="item"><b>${escapeHtml(it.name)}</b><span class="small">${it.type} · ${listed?"出品中":"未出品"}</span><button data-list="${it.id}">${listed?"出品を取り下げ":"20 NOVAで出品"}</button></div>`}
  html+='</div>';
  openDrawer(html);
- $("#drawer").querySelectorAll("[data-list]").forEach(b=>b.onclick=()=>{const it=state.items.find(x=>x.id===b.dataset.list);if(!it)return;it.listed=!it.listed;it.price=20;save();renderInventory();toast(it.listed?"マーケットに出品しました":"出品を取り下げました")});
+ $("#drawer").querySelectorAll("[data-list]").forEach(b=>b.onclick=()=>{const it=state.items.find(x=>x.id===b.dataset.list);if(!it)return;it.listed=!it.listed;it.price=20;if(it.listed)questEvent("list",it.type);save();renderInventory();toast(it.listed?"マーケットに出品しました":"出品を取り下げました")});
 }
 function renderShop(){
  closeDrawer();let listed=state.items.filter(x=>x.listed);
@@ -574,6 +577,7 @@ const missions=[
  {id:"shopping",name:"商業地区の探索",detail:"CREATOR STREETを訪れる",kind:"visit",target:"commerce",reward:25}
 ];
 function missionEvent(kind,target){
+ questEvent(kind,target); // NOVA 1.3: resident requests share the same events
  let changed=false;
  for(const m of missions){
   if(state.missions[m.id])continue;
@@ -588,14 +592,144 @@ function updateMissionBadge(){
  const count=missions.filter(m=>state.missions[m.id]).length;
  $("#missionBtn").textContent="◎ ミッション "+count+"/"+missions.length;
 }
+
+// NOVA 1.3: resident requests (quests). One request per resident:
+// accept in conversation -> progress through everyday actions -> report
+// back to the resident to complete. Rewards are demo NOVA points plus
+// affinity, and the resident remembers being helped.
+// Backward compatible: progress lives in a new "quests" key inside the
+// existing "nova-world-save" entry (additive only). Older saves, JSON
+// backups and cloud saves without "quests" load as {} and keep working.
+const QUESTS=[
+ {id:"mira-voices",npc:"mira",title:"広場の声を集めて",kind:"talk",target:"other",goal:2,reward:40,affinity:10,
+  request:"他の住人2人と話して、街の様子を聞いてきてもらえますか？",
+  detail:"MIRA以外の住人2人と話す",
+  thanks:"ありがとうございます！みんなの声が集まると、街の案内がもっと良くなります。あなたは立派な街の一員ですね。",
+  doneLine:"あのとき集めてくれた声、今も案内に役立っています。ありがとうございます。"},
+ {id:"ren-craft",npc:"ren",title:"作品をひとつ形にして",kind:"create",target:"any",goal:1,reward:40,affinity:10,
+  request:"作品を1つ作って、街に配置してみてくれ。形にすれば分かることがある。",
+  detail:"「作品を創作」で作品を1つ作る",
+  thanks:"……悪くない。手を動かした分だけ、街に手触りが増えた。礼を言う。",
+  doneLine:"あの作品、まだ街に残っている。いい仕事だった。"},
+ {id:"sol-listing",npc:"sol",title:"マーケットに品を出して",kind:"list",target:"any",goal:1,reward:40,affinity:10,
+  request:"作品を1つ、マーケットに出品してみてください。いい品は、いい出会いを連れてきますよ！",
+  detail:"マイ作品から作品を1つ出品する",
+  thanks:"出品ありがとうございます！棚に品が増えると、マーケットがにぎわいます。これからもよろしくです！",
+  doneLine:"あの出品、マーケットの棚を明るくしてくれましたよ。"},
+ {id:"aya-nature",npc:"aya",title:"自然地区の様子を見てきて",kind:"visit",target:"nature",goal:1,reward:35,affinity:10,
+  request:"自然地区（GREEN FRONTIER）へ行って、今日の様子を見てきてもらえますか？",
+  detail:"自然地区を訪れる（北西）",
+  thanks:"ありがとうございます。あなたの目で見た自然の様子、観察記録に残しておきますね。",
+  doneLine:"あの日見てきてくれた自然の様子、今も記録に残っています。"},
+ {id:"leo-plot",npc:"leo",title:"マイ土地に暮らしの品を置いて",kind:"plot",target:"any",goal:1,reward:40,affinity:10,
+  request:"マイ土地に作品を1つ配置して、暮らしの空間を作ってみてください。",
+  detail:"マイ土地の中で作品を作るか、作品をマイ土地に配置する",
+  thanks:"いいですね！土地に品が置かれると、暮らしの個性が出てきます。ありがとうございます。",
+  doneLine:"マイ土地のあの品、暮らしの目印になっていますね。"}
+];
+function questDef(npcId){return QUESTS.find(q=>q.npc===npcId)}
+function questState(id){
+ const raw=(state.quests&&typeof state.quests==="object")?state.quests[id]:null;
+ if(!raw||typeof raw!=="object")return {status:"none",progress:0,seen:[]};
+ const status=["active","ready","done"].includes(raw.status)?raw.status:"none";
+ const progress=Number.isFinite(raw.progress)?Math.max(0,raw.progress):0;
+ const seen=Array.isArray(raw.seen)?raw.seen.filter(v=>typeof v==="string"):[];
+ return {status,progress,seen};
+}
+function questStatusLabel(q){
+ const qs=questState(q.id);
+ return qs.status==="done"?"完了":qs.status==="ready"?"報告待ち":qs.status==="active"?`進行中 ${Math.min(qs.progress,q.goal)}/${q.goal}`:"未受注";
+}
+function questHtml(n){
+ const q=questDef(n.id),qs=questState(q.id);
+ let body="";
+ if(qs.status==="none")body=`<p class="small">💌 お願い「${escapeHtml(q.title)}」<br>${escapeHtml(q.request)}<br>${escapeHtml(q.detail)} · 報酬 ${q.reward} NOVA</p><button class="primary" id="questAccept" style="width:100%">お願いを引き受ける</button>`;
+ else if(qs.status==="active")body=`<p class="small">💌 お願い「${escapeHtml(q.title)}」進行中（${Math.min(qs.progress,q.goal)}/${q.goal}）<br>${escapeHtml(q.detail)}。できたら、また話しかけて報告してください。</p>`;
+ else if(qs.status==="ready")body=`<p class="small">💌 お願い「${escapeHtml(q.title)}」達成！報告しましょう。</p><button class="primary" id="questComplete" style="width:100%">報告する（報酬 ${q.reward} NOVA）</button>`;
+ else body=`<p class="small">💌 お願い「${escapeHtml(q.title)}」完了済み。${escapeHtml(n.name)}は感謝しています。</p>`;
+ return `<div class="item" style="margin:8px 0">${body}</div>`;
+}
+function refreshQuestBox(n){
+ const box=$("#questBox");if(!box)return;
+ box.innerHTML=questHtml(n);bindQuestButtons(n);
+}
+function bindQuestButtons(n){
+ const a=$("#questAccept"),c=$("#questComplete");
+ if(a)a.onclick=()=>acceptQuest(n);
+ if(c)c.onclick=()=>completeQuest(n);
+}
+function rememberQuest(n,text,affinityGain){
+ const mem=npcMemory(n);
+ state.memories[n.id]={count:mem.count,last:text.slice(0,48),topic:mem.topic,topicLabel:mem.topicLabel,
+  affinity:Math.min(100,mem.affinity+affinityGain),lastAt:new Date().toISOString()};
+}
+function acceptQuest(n){
+ const q=questDef(n.id);
+ if(questState(q.id).status!=="none")return;
+ state.quests[q.id]={status:"active",progress:0,seen:[],acceptedAt:new Date().toISOString()};
+ rememberQuest(n,"お願い「"+q.title+"」を引き受けてくれた",2);
+ save();refreshQuestBox(n);
+ toast("お願いを引き受けました：「"+q.title+"」",3600);
+ // Already satisfying the request counts too (listed item, plot item,
+ // or standing in the nature district when accepting AYA's request).
+ if(q.kind==="list"&&state.items.some(it=>it.listed))questEvent("list","any");
+ else if(q.kind==="plot"&&state.items.some(it=>it.placed&&insidePlot(it.x||0,it.z||0)))questEvent("plot","any");
+ else if(q.kind==="visit"&&q.target==="nature"&&player.position.x<-6&&player.position.z<-6)questEvent("visit","nature");
+ refreshQuestBox(n);
+}
+function completeQuest(n){
+ const q=questDef(n.id),qs=questState(q.id);
+ if(qs.status!=="ready")return;
+ state.quests[q.id]={...qs,status:"done",completedAt:new Date().toISOString()};
+ state.credits+=q.reward;
+ rememberQuest(n,"お願い「"+q.title+"」を手伝ってくれた",q.affinity);
+ save();refreshQuestBox(n);
+ const log=$("#chatLog");
+ if(log){const a=document.createElement("div");a.className="msg";a.textContent=n.name+"："+q.thanks;log.appendChild(a);log.scrollTop=log.scrollHeight}
+ toast("お願い完了！ +"+q.reward+" NOVA · "+n.name+"の好感度が上がりました",4200);
+}
+function questEvent(kind,target){
+ let changed=false;
+ for(const q of QUESTS){
+  const qs=questState(q.id);
+  if(qs.status!=="active"||q.kind!==kind)continue;
+  if(q.target==="other"){
+   if(target===q.npc||qs.seen.includes(target))continue;
+   qs.seen.push(target);qs.progress=qs.seen.length;
+  }else if(q.target==="any"||q.target===target){
+   qs.progress+=1;
+  }else continue;
+  if(qs.progress>=q.goal){
+   qs.status="ready";
+   const host=npcs.find(v=>v.id===q.npc);
+   toast("💌 お願い達成！ "+(host?host.name:q.npc)+"に報告しましょう",4200);
+  }else{
+   toast("💌 お願い進行中 "+Math.min(qs.progress,q.goal)+"/"+q.goal+"「"+q.title+"」",3000);
+  }
+  state.quests[q.id]={...state.quests[q.id],status:qs.status,progress:qs.progress,seen:qs.seen};
+  changed=true;
+ }
+ if(changed)save();
+}
 function missionPanel(){
  const count=missions.filter(m=>state.missions[m.id]).length;
  let html=`<h2>◎ NOVA ミッション</h2><p>住人と交流し、作品を作り、4つの地区を探索しましょう。報酬は試作用のNOVAポイントです。</p><p class="small">達成 ${count} / ${missions.length}　·　端末内に自動保存</p>`;
  for(const m of missions)html+=`<div class="item" style="margin:8px 0"><b>${state.missions[m.id]?"✓ ":"○ "}${m.name}</b><span class="small">${m.detail} · ${m.reward} NOVA ${state.missions[m.id]?"（受取済）":""}</span></div>`;
+ const questDone=QUESTS.filter(q=>questState(q.id).status==="done").length;
+ html+=`<h2 style="margin-top:14px">💌 住人からのお願い（${questDone}/${QUESTS.length} 完了）</h2><p class="small">住人に話しかけるとお願いを引き受けられます。達成したら、同じ住人に報告しましょう。好感度も上がります。</p>`;
+ for(const q of QUESTS){
+  const host=npcs.find(v=>v.id===q.npc);
+  html+=`<div class="item" style="margin:8px 0"><b>${questState(q.id).status==="done"?"✓ ":"○ "}${escapeHtml(q.title)}</b><span class="small">${host?escapeHtml(host.name):q.npc}からのお願い · ${questStatusLabel(q)}<br>${escapeHtml(q.detail)} · 報酬 ${q.reward} NOVA</span><button data-quest-npc="${q.npc}">${host?escapeHtml(host.name):q.npc}のところへ</button></div>`;
+ }
  html+=`<p class="small">地区案内：中央から北東＝近未来、南東＝商業、南西＝住宅、北西＝自然。左のパッドで移動できます。</p><button id="districtGuide" style="width:100%">地区への移動ガイド</button><button id="closeMissions" style="width:100%;margin-top:8px">閉じる</button>`;
  openDrawer(html);
  $("#closeMissions").onclick=closeDrawer;
  $("#districtGuide").onclick=districtGuide;
+ $("#drawer").querySelectorAll("[data-quest-npc]").forEach(b=>b.onclick=()=>{
+  const n=npcs.find(v=>v.id===b.dataset.questNpc);if(!n)return;
+  player.position.set(n.group.position.x+1.7,0,n.group.position.z+1.7);
+  closeDrawer();toast(n.name+"の近くへ移動しました。「住人と話す」を押してください",3600);
+ });
 }
 function districtGuide(){
  const areas=[
@@ -648,7 +782,7 @@ function editItem(id){
  const it=state.items.find(x=>x.id===id);if(!it)return plotItemsPanel();
  let html=`<h2>配置編集</h2><p>${escapeHtml(it.name)}</p><p class="small">マイ土地内で1単位ずつ移動できます。</p><button id="putOnPlot" style="width:100%">マイ土地の中央に配置</button><div class="row" style="justify-content:center;margin:9px 0"><button data-shift="0,-1">↑ 奥へ</button></div><div class="row" style="justify-content:center"><button data-shift="-1,0">← 左へ</button><button data-shift="1,0">右へ →</button></div><div class="row" style="justify-content:center;margin:9px 0"><button data-shift="0,1">↓ 手前へ</button></div><button id="toggleItem" style="width:100%">${it.placed?"作品を収納する":"作品を再配置する"}</button><button id="deleteItem" style="width:100%;margin-top:8px">作品を削除する</button><button id="backItems" style="width:100%;margin-top:8px">一覧へ戻る</button>`;
  openDrawer(html);
- $("#putOnPlot").onclick=()=>{it.x=plotX;it.z=plotZ;it.placed=true;syncItemMesh(it);save();toast("土地の中央に配置しました");editItem(id)};
+ $("#putOnPlot").onclick=()=>{it.x=plotX;it.z=plotZ;it.placed=true;syncItemMesh(it);questEvent("plot","any");save();toast("土地の中央に配置しました");editItem(id)};
  $("#drawer").querySelectorAll("[data-shift]").forEach(b=>b.onclick=()=>{
   if(!insidePlot(it.x||0,it.z||0)){toast("先にマイ土地へ配置してください");return}
   const [dx,dz]=b.dataset.shift.split(",").map(Number);
@@ -667,10 +801,11 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.2</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて、朝は仕事場、昼は中央広場、夕方は交流、夜は住宅地区へと生活リズムを刻みます。ときどき住人同士でも会話します。話しかけるほど記憶と好感度が育ちます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.3</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、ときどき住人同士でも会話します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
-  html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)}<br>いま：${escapeHtml(n.activity)}（${escapeHtml(n.place||'街の中')}）<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
+  const q=questDef(n.id);
+  html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)}<br>いま：${escapeHtml(n.activity)}（${escapeHtml(n.place||'街の中')}）<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}<br>💌 お願い「${escapeHtml(q.title)}」：${questStatusLabel(q)}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
  }
  html+='<p class="small">実際の生成AI、他プレイヤーとの共有は未実装です。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
@@ -686,7 +821,7 @@ function societyPanel(){
 function backupData(){
  return {format:"nova-world-save",version:1,exportedAt:new Date().toISOString(),
   data:{credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,
-        missions:state.missions,visited:state.visited,plot:state.plot}};
+        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests}};
 }
 function validateBackup(b){
  if(!b||b.format!=="nova-world-save"||b.version!==1||!b.data||typeof b.data!=="object")throw Error("NOVA WORLDのバックアップ形式ではありません");
@@ -699,6 +834,8 @@ function validateBackup(b){
  for(const k of ["sold","memories","missions","visited"]){
   if(d[k]===null||typeof d[k]!=="object")throw Error("保存データが不正です");
  }
+ // 1.3 additive key: older backups/cloud saves have no "quests" and stay valid.
+ if(d.quests!==undefined&&(d.quests===null||typeof d.quests!=="object"||Array.isArray(d.quests)))throw Error("保存データが不正です");
  return d;
 }
 function backupPanel(){
@@ -716,7 +853,7 @@ function backupPanel(){
   try{
    const d=validateBackup(JSON.parse(await f.text()));
    if(!confirm("現在の作品・NOVA・会話記録をバックアップの内容で上書きします。続けますか？"))return;
-   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43}};
+   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{}};
    localStorage.setItem("nova-world-save",JSON.stringify(payload));
    alert("復元しました。画面を再読み込みします。");location.reload();
   }catch(err){alert("読み込みできませんでした："+err.message)}
