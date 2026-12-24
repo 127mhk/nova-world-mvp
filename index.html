@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.6</title>
+<title>NOVA WORLD — Prototype 2.0</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.6</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.0</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -92,8 +92,8 @@ async function initCloud(){
   supabaseClient=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   const {data,error}=await supabaseClient.auth.getUser();if(error && error.name!=="AuthSessionMissingError")console.warn("Cloud auth",error.message);
   cloudUser=data?.user||null;
-  supabaseClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session?.user||null;updateCloudButton()});
-  updateCloudButton();
+  supabaseClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session?.user||null;updateCloudButton();startPresence()});
+  updateCloudButton();startPresence();
  }catch(e){console.warn("Supabase unavailable",e);toast("クラウド接続に失敗しました。ネット接続を確認してください")}
 }
 function updateCloudButton(){const b=$("#cloudBtn");if(b)b.textContent=cloudUser?"☁ 接続済":"🔐 クラウド"}
@@ -124,7 +124,7 @@ async function cloudLoad(){
   if(!data){alert("クラウドに保存データがまだありません。\n先に「現在の世界をクラウドに保存」を押してください。");return}
   const d=validateBackup({format:"nova-world-save",version:1,data:data.save_data});
   if(!confirm("クラウド保存（保存日時: "+cloudDateTime(data.updated_at)+"）を読み込むと、この端末の現在のデータを上書きします。先にJSONバックアップを取ることをおすすめします。続けますか？")){toast("読み込みを中止しました。端末のデータは変わっていません",4000);return}
-  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{},economy:(d.economy&&typeof d.economy==="object"&&!Array.isArray(d.economy))?d.economy:{}}));
+  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{},economy:(d.economy&&typeof d.economy==="object"&&!Array.isArray(d.economy))?d.economy:{},presence:(d.presence&&typeof d.presence==="object"&&!Array.isArray(d.presence))?d.presence:{}}));
   alert("✅ クラウドから復元しました（保存日時: "+cloudDateTime(data.updated_at)+"）。\n画面を再読み込みします。");
   location.reload();
  }catch(e){alert("❌ クラウドから読み込めませんでした。\n理由："+cloudError(e)+"\n端末のデータは変わっていません。")}finally{cloudBusy=false}
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.6</h2>';
+ let html='<h2>🔐 NOVA クラウド 2.0</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -158,12 +158,12 @@ function cloudPanel(){
  if($("#cloudSignUp"))$("#cloudSignUp").onclick=()=>cloudLogin("signup");
  if($("#cloudSave"))$("#cloudSave").onclick=cloudSave;
  if($("#cloudLoad"))$("#cloudLoad").onclick=cloudLoad;
- if($("#cloudLogout"))$("#cloudLogout").onclick=async()=>{try{const{error}=await supabaseClient.auth.signOut();if(error)throw error;cloudUser=null;updateCloudButton();cloudPanel();toast("ログアウトしました。端末のデータは残っています",4000)}catch(e){alert("❌ ログアウトできませんでした。\n理由："+cloudError(e))}};
+ if($("#cloudLogout"))$("#cloudLogout").onclick=async()=>{try{const{error}=await supabaseClient.auth.signOut();if(error)throw error;cloudUser=null;updateCloudButton();startPresence();cloudPanel();toast("ログアウトしました。端末のデータは残っています",4000)}catch(e){alert("❌ ログアウトできませんでした。\n理由："+cloudError(e))}};
  $("#cloudClose").onclick=closeDrawer;
 }
 
 const state = {
- missions: {}, visited: {}, plot: {x:43,z:43}, quests: {}, relations: {}, economy: {},
+ missions: {}, visited: {}, plot: {x:43,z:43}, quests: {}, relations: {}, economy: {}, presence: {},
  credits: 100,
  items: [],
  sold: [],
@@ -176,9 +176,9 @@ const state = {
 }
 try {
  const saved = JSON.parse(localStorage.getItem("nova-world-save") || "null");
- if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{};state.relations=(saved.relations&&typeof saved.relations==="object"&&!Array.isArray(saved.relations))?saved.relations:{};state.economy=(saved.economy&&typeof saved.economy==="object"&&!Array.isArray(saved.economy))?saved.economy:{}}
+ if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{};state.relations=(saved.relations&&typeof saved.relations==="object"&&!Array.isArray(saved.relations))?saved.relations:{};state.economy=(saved.economy&&typeof saved.economy==="object"&&!Array.isArray(saved.economy))?saved.economy:{};state.presence=(saved.presence&&typeof saved.presence==="object"&&!Array.isArray(saved.presence))?saved.presence:{}}
 } catch(e){}
-function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations,economy:state.economy}))}catch(e){};$("#credits").textContent=state.credits}
+function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations,economy:state.economy,presence:state.presence}))}catch(e){};$("#credits").textContent=state.credits}
 function toast(s,ms=2100){const t=$("#toast");t.textContent=s;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",ms)}
 $("#credits").textContent=state.credits;
 
@@ -1050,7 +1050,7 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.6</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深め、仕事の成果をマーケットに出品します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 2.0</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深め、仕事の成果をマーケットに出品します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
   const q=questDef(n.id);
@@ -1062,13 +1062,15 @@ function societyPanel(){
   html+=`<div class="item" style="margin:7px 0"><b>${escapeHtml(r.a.name)} × ${escapeHtml(r.b.name)}</b><span class="small">${hearts} ${relationLabel(r.affinity)}（${r.affinity}）· 会話 ${r.talks}回</span></div>`;
  }
  html+=economyHtml(ensureEconomy());
- html+='<p class="small">実際の生成AI、他プレイヤーとの共有は未実装です。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
+ html+=presenceHtml();
+ html+='<p class="small">実際の生成AIは未実装です。2.0では、同じ街にいる他のプレイヤーの姿と名前が見える土台が入りました（位置だけを共有し、メールアドレスや保存データは共有しません）。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
  $("#drawer").querySelectorAll("[data-npc]").forEach(b=>b.onclick=()=>{
   const n=npcs.find(v=>v.id===b.dataset.npc);if(!n)return;
   player.position.set(n.group.position.x+1.7,0,n.group.position.z+1.7);
   closeDrawer();toast(n.name+"の近くへ移動しました");
  });
+ if($("#presenceSaveName"))$("#presenceSaveName").onclick=()=>{const v=sanitizePresenceName($("#presenceName").value);state.presence={...(state.presence||{}),name:v};save();startPresence();toast("表示名を「"+v+"」にしました");societyPanel()};
  $("#societyClose").onclick=closeDrawer;
 }
 
@@ -1076,7 +1078,7 @@ function societyPanel(){
 function backupData(){
  return {format:"nova-world-save",version:1,exportedAt:new Date().toISOString(),
   data:{credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,
-        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations,economy:state.economy}};
+        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations,economy:state.economy,presence:state.presence}};
 }
 function validateBackup(b){
  if(!b||b.format!=="nova-world-save"||b.version!==1||!b.data||typeof b.data!=="object")throw Error("NOVA WORLDのバックアップ形式ではありません");
@@ -1095,6 +1097,8 @@ function validateBackup(b){
  if(d.relations!==undefined&&(d.relations===null||typeof d.relations!=="object"||Array.isArray(d.relations)))throw Error("保存データが不正です");
  // 1.6 additive key: older backups/cloud saves have no "economy" and stay valid.
  if(d.economy!==undefined&&(d.economy===null||typeof d.economy!=="object"||Array.isArray(d.economy)))throw Error("保存データが不正です");
+ // 2.0 additive key: older backups/cloud saves have no "presence" and stay valid.
+ if(d.presence!==undefined&&(d.presence===null||typeof d.presence!=="object"||Array.isArray(d.presence)))throw Error("保存データが不正です");
  return d;
 }
 function backupPanel(){
@@ -1112,7 +1116,7 @@ function backupPanel(){
   try{
    const d=validateBackup(JSON.parse(await f.text()));
    if(!confirm("現在の作品・NOVA・会話記録をバックアップの内容で上書きします。続けますか？"))return;
-   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{},economy:(d.economy&&typeof d.economy==="object"&&!Array.isArray(d.economy))?d.economy:{}};
+   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{},economy:(d.economy&&typeof d.economy==="object"&&!Array.isArray(d.economy))?d.economy:{},presence:(d.presence&&typeof d.presence==="object"&&!Array.isArray(d.presence))?d.presence:{}};
    localStorage.setItem("nova-world-save",JSON.stringify(payload));
    alert("復元しました。画面を再読み込みします。");location.reload();
   }catch(err){alert("読み込みできませんでした："+err.message)}
@@ -1400,6 +1404,123 @@ function exchangeLines(ex){
  return ex.lines;
 }
 
+
+// NOVA 2.0: multiplayer foundation (presence + position broadcast).
+// Supabase Realtime (free tier) carries only a display name and the
+// avatar position/heading. Email, save data and credits are never sent.
+// Existing login/save code is untouched; if Realtime is unavailable the
+// town simply runs single-player as before. Display name lives in a new
+// additive "presence" key inside "nova-world-save" (old saves load as {}).
+const PRESENCE_CHANNEL="nova-world-presence";
+const PRESENCE_MAX_REMOTE=isMobile?8:16; // mobile budget cap
+const PRESENCE_COLORS=[0xe58aa5,0xf2ca82,0x8fd0c2,0x9db8e8,0xc3a6e0,0xf0a868,0x9fd08a,0xe8e0a0];
+const presenceSessionId=(crypto.randomUUID?crypto.randomUUID():"s"+Date.now()+"-"+Math.random().toString(36).slice(2,10));
+let presenceChannel=null,presenceStatus="未接続",presenceOnline=1,presenceLastSent=0,presenceLastPos=null;
+const remotePlayers=new Map(); // id -> {group,target:{x,z,ry},name,lastSeen}
+function sanitizePresenceName(v){
+ const name=String(v??"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,16);
+ return name||"ゲスト";
+}
+function presenceName(){return sanitizePresenceName(state.presence&&state.presence.name)}
+function presenceColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;return PRESENCE_COLORS[h%PRESENCE_COLORS.length]}
+function sanitizePresencePayload(d){
+ if(!d||typeof d!=="object"||typeof d.id!=="string"||!d.id||d.id.length>80)return null;
+ if(!Number.isFinite(d.x)||!Number.isFinite(d.z))return null;
+ const clamp=v=>Math.max(-58,Math.min(58,v));
+ return {id:d.id,name:sanitizePresenceName(d.name),x:clamp(d.x),z:clamp(d.z),
+         ry:Number.isFinite(d.ry)?d.ry:0};
+}
+function makeNameSprite(name){
+ const cv=document.createElement("canvas");cv.width=256;cv.height=64;
+ const cx=cv.getContext("2d");cx.font="bold 30px system-ui,sans-serif";cx.textAlign="center";cx.textBaseline="middle";
+ cx.fillStyle="rgba(12,25,34,.72)";const w=Math.min(240,cx.measureText(name).width+28);
+ cx.beginPath();if(cx.roundRect)cx.roundRect((256-w)/2,8,w,48,14);else cx.rect((256-w)/2,8,w,48);cx.fill();
+ cx.fillStyle="#f2f6f4";cx.fillText(name,128,33);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+ sp.scale.set(2.3,.58,1);sp.position.y=2.35;return sp;
+}
+function makeRemoteAvatar(p){
+ const g=new THREE.Group();g.position.set(p.x,0,p.z);g.rotation.y=p.ry;scene.add(g);
+ const body=mat(presenceColor(p.id)),skinM=mat(0xd5aa86);
+ sphere(g,.38,body,0,1.25,0);box(g,.65,.78,.4,body,0,.72,0);sphere(g,.24,skinM,0,1.42,.17);
+ box(g,.18,.6,.18,body,-.2,.18,0);box(g,.18,.6,.18,body,.2,.18,0);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.04,8,24),mat(0xf2ca82,.3,.3));
+ ring.rotation.x=Math.PI/2;ring.position.y=.06;g.add(ring);
+ g.add(makeNameSprite(p.name));
+ return g;
+}
+function removeRemotePlayer(id){
+ const r=remotePlayers.get(id);if(!r)return;
+ scene.remove(r.group);remotePlayers.delete(id);
+}
+function upsertRemotePlayer(raw){
+ const p=sanitizePresencePayload(raw);
+ if(!p||p.id===presenceSessionId)return;
+ const cur=remotePlayers.get(p.id);
+ if(cur){cur.target={x:p.x,z:p.z,ry:p.ry};cur.lastSeen=performance.now();
+   if(cur.name!==p.name){cur.name=p.name;const old=cur.group.children.find(c=>c.isSprite);if(old)cur.group.remove(old);cur.group.add(makeNameSprite(p.name))}
+   return}
+ if(remotePlayers.size>=PRESENCE_MAX_REMOTE)return; // cap: extra players stay unseen, town stays smooth
+ remotePlayers.set(p.id,{group:makeRemoteAvatar(p),target:{x:p.x,z:p.z,ry:p.ry},name:p.name,lastSeen:performance.now()});
+ toast("👥 "+p.name+"さんが街にいます",3600);
+}
+function updateRemotePlayers(dt,now){
+ for(const [id,r] of remotePlayers){
+  if(now-r.lastSeen>20000){removeRemotePlayer(id);continue} // stale cleanup
+  const k=Math.min(1,dt*6);
+  r.group.position.x+=(r.target.x-r.group.position.x)*k;
+  r.group.position.z+=(r.target.z-r.group.position.z)*k;
+  let dy=r.target.ry-r.group.rotation.y;
+  while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+  r.group.rotation.y+=dy*k;
+ }
+}
+function presencePayload(){
+ return {id:presenceSessionId,name:presenceName(),
+         x:Math.round(player.position.x*100)/100,z:Math.round(player.position.z*100)/100,
+         ry:Math.round(player.rotation.y*1000)/1000};
+}
+function maybeBroadcastPresence(now){
+ if(!presenceChannel||document.hidden)return;
+ const p=presencePayload();
+ const moved=!presenceLastPos||Math.hypot(p.x-presenceLastPos.x,p.z-presenceLastPos.z)>.08;
+ if(now-presenceLastSent<250||(!moved&&now-presenceLastSent<4000))return; // 4/s max, heartbeat 4s
+ presenceLastSent=now;presenceLastPos=p;
+ presenceChannel.send({type:"broadcast",event:"pos",payload:p}).catch(()=>{});
+}
+async function startPresence(){
+ if(!supabaseClient||!cloudConfigured){presenceStatus="未接続（クラウド未設定）";return}
+ try{
+  if(presenceChannel){await supabaseClient.removeChannel(presenceChannel);presenceChannel=null}
+  presenceStatus="接続中…";
+  const ch=supabaseClient.channel(PRESENCE_CHANNEL,{config:{broadcast:{self:false},presence:{key:presenceSessionId}}});
+  presenceChannel=ch;
+  ch.on("broadcast",{event:"pos"},({payload})=>upsertRemotePlayer(payload));
+  ch.on("presence",{event:"sync"},()=>{
+   const st=ch.presenceState();presenceOnline=Math.max(1,Object.keys(st).length);
+   for(const id of [...remotePlayers.keys()])if(!st[id])removeRemotePlayer(id);
+  });
+  ch.on("presence",{event:"leave"},({key})=>removeRemotePlayer(key));
+  ch.subscribe(async status=>{
+   if(status==="SUBSCRIBED"){
+    presenceStatus="接続済み";
+    await ch.track({name:presenceName(),joinedAt:new Date().toISOString()});
+    presenceLastSent=0;presenceLastPos=null;maybeBroadcastPresence(performance.now()+1000);
+   }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+    presenceStatus="未接続（ひとりで散策中）";presenceOnline=1;
+   }
+  });
+ }catch(e){console.warn("Presence unavailable",e);presenceStatus="未接続（ひとりで散策中）"}
+}
+function presenceHtml(){
+ const names=[...remotePlayers.values()].map(r=>escapeHtml(r.name));
+ let html='<h2 style="margin-top:14px">👥 みんなの街（2.0）</h2>';
+ html+='<p class="small">状態：'+escapeHtml(presenceStatus)+' · いま街にいる人：'+presenceOnline+'人（あなた含む）<br>同じ街を開いている他のプレイヤーの姿と名前が見えます。共有するのは表示名と位置だけで、メールアドレスや保存データは共有しません。</p>';
+ html+=names.length?'<div class="chips">'+names.map(n=>'<span class="chip">👤 '+n+'</span>').join("")+'</div>':'<p class="small">まだ他のプレイヤーは見えていません。別の端末やブラウザで同じ街を開くと、ここに表示されます。</p>';
+ html+='<div class="row"><input id="presenceName" maxlength="16" placeholder="表示名（16文字まで）" value="'+escapeHtml(presenceName())+'"><button id="presenceSaveName">名前を保存</button></div>';
+ return html;
+}
+
 // NOVA 1.0: occasional resident-to-resident conversations shown as speech bubbles.
 // Timer-driven and projection only while a bubble is visible, to keep mobile cost low.
 const NPC_EXCHANGES=[
@@ -1461,6 +1582,7 @@ function animate(now){
  const desired=new THREE.Vector3(player.position.x-Math.sin(targetYaw)*camDist,player.position.y+camHeight,player.position.z-Math.cos(targetYaw)*camDist);
  camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.2,player.position.z);
  updateRoutines(dt,now); // NOVA 1.2: life rhythm by town clock
+ updateRemotePlayers(dt,now);maybeBroadcastPresence(now); // NOVA 2.0 presence
  if(bubbleNpc){
   bubbleVec.copy(bubbleNpc.group.position);bubbleVec.y=2.35;bubbleVec.project(camera);
   const el=$("#npcBubble");
