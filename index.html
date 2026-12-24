@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 2.0</title>
+<title>NOVA WORLD — Prototype 2.1</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.0</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.1</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 2.0</h2>';
+ let html='<h2>🔐 NOVA クラウド 2.1</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -476,11 +476,130 @@ const waterfallStreaks=[];
  }
 }
 
+// NOVA 2.1: human-style avatars (head, hair, clothes, arms and legs).
+// One shared builder for the player, the five residents and remote
+// players. Geometries are cached and segment counts kept low, and only
+// the torso/head cast shadows, so phones stay smooth. No save-data
+// change: appearance is fixed per character (remote players derive
+// theirs from their session id), so old saves load exactly as before.
+const _humanGeoCache={};
+function _hGeo(key,make){return _humanGeoCache[key]||(_humanGeoCache[key]=make())}
+function _hMesh(parent,geo,material,x,y,z,cast=false){
+ const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);
+ m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;
+}
+function _hSphere(parent,r,material,x,y,z,cast=false){
+ return _hMesh(parent,_hGeo("s"+r,()=>new THREE.SphereGeometry(r,10,8)),material,x,y,z,cast);
+}
+function _hBox(parent,w,h,d,material,x,y,z,cast=false){
+ return _hMesh(parent,_hGeo("b"+w+"_"+h+"_"+d,()=>new THREE.BoxGeometry(w,h,d)),material,x,y,z,cast);
+}
+function _hCyl(parent,rt,rb,h,material,x,y,z,cast=false){
+ return _hMesh(parent,_hGeo("c"+rt+"_"+rb+"_"+h,()=>new THREE.CylinderGeometry(rt,rb,h,10)),material,x,y,z,cast);
+}
+// style: {skin,hair,hairStyle,top,bottom,shoes,accent,skirt,apron,hat,beard,scarf,satchel}
+function makeHumanAvatar(style){
+ const g=new THREE.Group();
+ const skinM=mat(style.skin),hairM=mat(style.hair),topM=mat(style.top),
+       bottomM=mat(style.bottom),shoeM=mat(style.shoes),
+       accentM=mat(style.accent??style.top),darkM=mat(0x1a2830);
+ const body=new THREE.Group();g.add(body); // bobbed while walking
+ // legs (pivot at the hip so they can swing)
+ const legs={};
+ for(const side of[-1,1]){
+  const hip=new THREE.Group();hip.position.set(.11*side,.84,0);body.add(hip);
+  if(style.skirt){
+   _hCyl(hip,.085,.075,.62,skinM,0,-.42,0); // bare legs under a skirt
+  }else{
+   _hBox(hip,.17,.72,.2,bottomM,0,-.38,0);   // trousers
+  }
+  _hBox(hip,.17,.09,.3,shoeM,0,-.8,.05);     // shoe
+  legs[side<0?"legL":"legR"]=hip;
+ }
+ if(style.skirt)_hCyl(body,.24,.42,.5,bottomM,0,.78,0,true); // skirt cone
+ // torso: shirt, belt stripe, collar
+ _hBox(body,.52,.6,.3,topM,0,1.14,0,true);
+ _hBox(body,.54,.09,.32,accentM,0,.88,0);
+ _hCyl(body,.15,.19,.1,accentM,0,1.45,0);
+ if(style.apron)_hBox(body,.42,.52,.04,mat(style.apron),0,1.08,.16);
+ if(style.scarf){const sc=_hMesh(body,_hGeo("scarf",()=>new THREE.TorusGeometry(.17,.06,8,16)),mat(style.scarf),0,1.44,0);sc.rotation.x=Math.PI/2.15}
+ if(style.satchel)_hBox(body,.1,.3,.26,mat(style.satchel),.34,1.0,0);
+ // arms (pivot at the shoulder): sleeve, forearm, hand
+ const arms={};
+ for(const side of[-1,1]){
+  const sh=new THREE.Group();sh.position.set(.33*side,1.38,0);sh.rotation.z=.12*side;body.add(sh);
+  _hCyl(sh,.085,.075,.34,topM,0,-.16,0);
+  _hCyl(sh,.065,.055,.3,skinM,0,-.46,0);
+  _hSphere(sh,.075,skinM,0,-.66,0);
+  arms[side<0?"armL":"armR"]=sh;
+ }
+ // neck and head
+ _hCyl(body,.07,.08,.14,skinM,0,1.5,0);
+ const head=_hSphere(body,.24,skinM,0,1.72,0,true);head.scale.set(.92,1.08,.96);
+ _hSphere(body,.05,skinM,-.23,1.72,0);_hSphere(body,.05,skinM,.23,1.72,0); // ears
+ _hSphere(body,.032,darkM,-.085,1.76,.21);_hSphere(body,.032,darkM,.085,1.76,.21); // eyes
+ _hSphere(body,.035,skinM,0,1.68,.23); // nose
+ const mouth=_hBox(body,.09,.018,.02,mat(0x9c5a4a),0,1.6,.22);
+ const cheekM=mat(0xe8a58e);
+ for(const side of[-1,1]){const c=_hSphere(body,.05,cheekM,.15*side,1.65,.18);c.scale.set(1,.6,.4)}
+ if(style.beard){const b=_hSphere(body,.19,hairM,0,1.56,.08);b.scale.set(.95,.85,.8)}
+ // hair styles
+ const hs=style.hairStyle||"short";
+ if(hs==="long"){
+  const cap=_hSphere(body,.26,hairM,0,1.8,-.04);cap.scale.set(.98,1,.98);
+  _hBox(body,.44,.62,.14,hairM,0,1.42,-.2);
+  _hBox(body,.1,.4,.12,hairM,-.24,1.55,-.02);_hBox(body,.1,.4,.12,hairM,.24,1.55,-.02);
+ }else if(hs==="bob"){
+  const cap=_hSphere(body,.27,hairM,0,1.78,-.03);cap.scale.set(1,1.05,1);
+  _hBox(body,.1,.34,.2,hairM,-.25,1.58,0);_hBox(body,.1,.34,.2,hairM,.25,1.58,0);
+ }else if(hs==="bun"){
+  const cap=_hSphere(body,.255,hairM,0,1.82,-.03);cap.scale.set(.96,.92,.96);
+  _hSphere(body,.12,hairM,0,2.02,-.12);
+ }else if(hs==="spiky"){
+  const cap=_hSphere(body,.25,hairM,0,1.84,-.02);cap.scale.set(.95,.8,.95);
+  for(const [x,z,rz] of [[-.13,0,.35],[0,.05,0],[.13,0,-.35],[0,-.13,.15]]){
+   const cone=_hMesh(body,_hGeo("spike",()=>new THREE.ConeGeometry(.08,.26,8)),hairM,x,2.02,z);
+   cone.rotation.z=rz;
+  }
+ }else if(hs==="cap"){
+  const cap=_hSphere(body,.255,hairM,0,1.82,-.03);cap.scale.set(.96,.85,.96);
+  const dome=_hSphere(body,.26,accentM,0,1.88,0);dome.scale.set(1,.62,1);
+  _hBox(body,.34,.04,.24,accentM,0,1.86,.3); // brim
+ }else{ // short
+  const cap=_hSphere(body,.255,hairM,0,1.82,-.03);cap.scale.set(.96,.92,.96);
+ }
+ if(style.hat){ // wide-brim hat over the hair
+  _hCyl(body,.42,.44,.04,mat(style.hat),0,1.92,0);
+  _hCyl(body,.2,.23,.16,mat(style.hat),0,2.0,0);
+ }
+ const rig={group:g,body,...arms,...legs,phase:Math.random()*6.28,amp:0};
+ g.userData.rig=rig;
+ return rig;
+}
+// Walk cycle: swing arms/legs opposite each other and bob the body.
+// amount 0 = standing (limbs ease back, gentle breathing sway).
+function animateHuman(rig,dt,amount,now){
+ if(!rig)return;
+ rig.amp+=(Math.min(1,amount)-rig.amp)*Math.min(1,dt*8);
+ if(rig.amp>.02)rig.phase+=dt*(4+rig.amp*6);
+ const swing=Math.sin(rig.phase)*.55*rig.amp;
+ rig.legL.rotation.x=swing;rig.legR.rotation.x=-swing;
+ rig.armL.rotation.x=-swing*.8;rig.armR.rotation.x=swing*.8;
+ rig.body.position.y=Math.abs(Math.cos(rig.phase))*.06*rig.amp
+   +(rig.amp<.1?Math.sin(now*.0016+rig.phase)*.012:0);
+}
+const HUMAN_STYLES={
+ player:{skin:0xd5aa86,hair:0x2e2a33,hairStyle:"short",top:0x2b5a6b,bottom:0x33424f,shoes:0xf0eee3,accent:0xb7ead8,scarf:0xb7ead8},
+ mira:{skin:0xe8c39c,hair:0x4a2f22,hairStyle:"long",top:0x6f9f9c,bottom:0xf2e3c2,shoes:0x8a5a3a,accent:0xe5bc69,skirt:true,scarf:0xe5bc69},
+ ren:{skin:0xc98f63,hair:0x1f1c1a,hairStyle:"short",top:0xb98b60,bottom:0x3a3f45,shoes:0x4a3524,accent:0x6b4a2f,apron:0x5d4630,beard:true},
+ sol:{skin:0xd9a877,hair:0x241d2e,hairStyle:"cap",top:0x9b8bc3,bottom:0xf0e6cf,shoes:0x7a4a8c,accent:0xe5bc69},
+ aya:{skin:0xeac9a8,hair:0x3d4a35,hairStyle:"bob",top:0x72a78b,bottom:0xd8c9a3,shoes:0x6b7a4f,accent:0xf2e3c2,hat:0xe8d9a8,satchel:0x9c7954},
+ leo:{skin:0xe0b184,hair:0x6b4226,hairStyle:"spiky",top:0x8b9cc5,bottom:0x2e3d5c,shoes:0xf0eee3,accent:0xe58aa5}
+};
+
 // avatar
 const player=new THREE.Group();scene.add(player);player.position.set(0,0,8);
-const avatarMat=mat(0x243e4b),skin=mat(0xd5aa86),cape=mat(0xb7ead8);
-sphere(player,.38,avatarMat,0,1.25,0);box(player,.65,.78,.4,cape,0,.72,0);sphere(player,.24,skin,0,1.42,.17);
-box(player,.18,.6,.18,avatarMat,-.2,.18,0);box(player,.18,.6,.18,avatarMat,.2,.18,0);
+const playerRig=makeHumanAvatar(HUMAN_STYLES.player);player.add(playerRig.group);
 const facing=new THREE.Object3D();facing.position.set(0,0,1);player.add(facing);
 // NPCs
 const npcs=[];
@@ -515,12 +634,10 @@ const NPC_PROFILES={
 };
 function makeNpc(id,name,role,x,z,color){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const bodyMat=mat(color),headMat=mat(0xe0b99a);
- sphere(g,.31,bodyMat,0,1.05,0);box(g,.48,.62,.32,bodyMat,0,.61,0);sphere(g,.22,headMat,0,1.47,.05);
- sphere(g,.045,mat(0x1a2830),-.08,1.5,.24);sphere(g,.045,mat(0x1a2830),.08,1.5,.24);
- cylinder(g,.04,.06,.36,mat(0xddd8bd),-.28,.62,0);cylinder(g,.04,.06,.36,mat(0xddd8bd),.28,.62,0);
- const halo=new THREE.Mesh(new THREE.TorusGeometry(.38,.035,8,24),mat(0xb7ead8,.3,.3));halo.position.y=1.95;halo.rotation.x=Math.PI/2;g.add(halo);
- npcs.push({id,name,role,...NPC_PROFILES[id],group:g,halo,homeX:x,homeZ:z,activity:"仕事中",phase:Math.random()*6.28});
+ const rig=makeHumanAvatar(HUMAN_STYLES[id]||{skin:0xe0b99a,hair:0x333333,hairStyle:"short",top:color,bottom:0x44505c,shoes:0x333333,accent:color});
+ g.add(rig.group);
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(.34,.03,8,24),mat(0xb7ead8,.3,.3));halo.position.y=2.18;halo.rotation.x=Math.PI/2;g.add(halo);
+ npcs.push({id,name,role,...NPC_PROFILES[id],group:g,halo,rig,homeX:x,homeZ:z,activity:"仕事中",phase:Math.random()*6.28});
 }
 makeNpc("mira","MIRA","街の案内人",-3,2,0x6f9f9c);
 makeNpc("ren","REN","工房の職人",-10,-3,0xb98b60);
@@ -1050,7 +1167,7 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 2.0</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深め、仕事の成果をマーケットに出品します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 2.1</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深め、仕事の成果をマーケットに出品します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
   const q=questDef(n.id);
@@ -1063,7 +1180,7 @@ function societyPanel(){
  }
  html+=economyHtml(ensureEconomy());
  html+=presenceHtml();
- html+='<p class="small">実際の生成AIは未実装です。2.0では、同じ街にいる他のプレイヤーの姿と名前が見える土台が入りました（位置だけを共有し、メールアドレスや保存データは共有しません）。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
+ html+='<p class="small">実際の生成AIは未実装です。2.1では、あなたも住人も他のプレイヤーも、髪型や服に個性のある人間風アバターになりました。2.0で入った、同じ街にいる他のプレイヤーの姿と名前が見える土台もそのままです（位置だけを共有し、メールアドレスや保存データは共有しません）。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
  $("#drawer").querySelectorAll("[data-npc]").forEach(b=>b.onclick=()=>{
   const n=npcs.find(v=>v.id===b.dataset.npc);if(!n)return;
@@ -1375,10 +1492,12 @@ function updateRoutines(dt,now){
    const step=Math.min(dist,speed*dt);
    n.group.position.x+=dx/dist*step;
    n.group.position.z+=dz/dist*step;
+   animateHuman(n.rig,dt,dist>1.2?.85:.3,now); // NOVA 2.1 walk cycle
    if(dist>1.2)n.group.rotation.y=Math.atan2(dx,dz); // face travel direction
    else n.group.lookAt(player.position.x,0,player.position.z);
   }else{
    n.group.lookAt(player.position.x,0,player.position.z);
+   animateHuman(n.rig,dt,0,now);
   }
  }
 }
@@ -1437,13 +1556,20 @@ function makeNameSprite(name){
  cx.beginPath();if(cx.roundRect)cx.roundRect((256-w)/2,8,w,48,14);else cx.rect((256-w)/2,8,w,48);cx.fill();
  cx.fillStyle="#f2f6f4";cx.fillText(name,128,33);
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
- sp.scale.set(2.3,.58,1);sp.position.y=2.35;return sp;
+ sp.scale.set(2.3,.58,1);sp.position.y=2.5;return sp;
 }
 function makeRemoteAvatar(p){
  const g=new THREE.Group();g.position.set(p.x,0,p.z);g.rotation.y=p.ry;scene.add(g);
- const body=mat(presenceColor(p.id)),skinM=mat(0xd5aa86);
- sphere(g,.38,body,0,1.25,0);box(g,.65,.78,.4,body,0,.72,0);sphere(g,.24,skinM,0,1.42,.17);
- box(g,.18,.6,.18,body,-.2,.18,0);box(g,.18,.6,.18,body,.2,.18,0);
+ // Deterministic look from the session id: same person, same outfit.
+ let h=0;for(const c of String(p.id))h=(h*31+c.charCodeAt(0))>>>0;
+ const rig=makeHumanAvatar({
+  skin:[0xe8c39c,0xd5aa86,0xc98f63,0xa8764f][h%4],
+  hair:[0x2e2a33,0x4a2f22,0x6b4226,0x8a8f96,0x7a3a4a][(h>>3)%5],
+  hairStyle:["short","long","bob","bun","spiky","cap"][(h>>5)%6],
+  top:presenceColor(p.id),
+  bottom:[0x33424f,0x5c4a3a,0x3f5c4a,0x6b5a7a,0xd8c9a3][(h>>7)%5],
+  shoes:0xf0eee3,accent:0xf2ca82});
+ g.add(rig.group);g.userData.rig=rig;
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.04,8,24),mat(0xf2ca82,.3,.3));
  ring.rotation.x=Math.PI/2;ring.position.y=.06;g.add(ring);
  g.add(makeNameSprite(p.name));
@@ -1468,8 +1594,11 @@ function updateRemotePlayers(dt,now){
  for(const [id,r] of remotePlayers){
   if(now-r.lastSeen>20000){removeRemotePlayer(id);continue} // stale cleanup
   const k=Math.min(1,dt*6);
+  const ox=r.group.position.x,oz=r.group.position.z;
   r.group.position.x+=(r.target.x-r.group.position.x)*k;
   r.group.position.z+=(r.target.z-r.group.position.z)*k;
+  const moved=dt>0?Math.hypot(r.group.position.x-ox,r.group.position.z-oz)/dt:0;
+  animateHuman(r.group.userData.rig,dt,Math.min(1,moved/3),now); // NOVA 2.1 walk cycle
   let dy=r.target.ry-r.group.rotation.y;
   while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
   r.group.rotation.y+=dy*k;
@@ -1575,6 +1704,7 @@ function animate(now){
  const speed=5.2;
  if(len>.08){const dx=(x*Math.cos(state.yaw)+z*Math.sin(state.yaw))*speed*dt;const dz=(-x*Math.sin(state.yaw)+z*Math.cos(state.yaw))*speed*dt;player.position.x+=dx;player.position.z+=dz;player.rotation.y=Math.atan2(dx,dz)}
  player.position.x=THREE.MathUtils.clamp(player.position.x,-58,58);player.position.z=THREE.MathUtils.clamp(player.position.z,-58,58);
+ animateHuman(playerRig,dt,len>.08?Math.min(1,len):0,now); // NOVA 2.1 walk cycle
  const px=player.position.x,pz=player.position.z;
  const zone=insidePlot(px,pz)?"⌂ MY PLOT · マイ土地":Math.abs(px)<6||Math.abs(pz)<6?"◉ NOVA CENTRAL · 中央広場":(px>0?(pz<0?"◈ NOVA CENTRAL · 近未来都市":"◇ CREATOR STREET · 商業地区"):(pz<0?"❋ GREEN FRONTIER · 自然地区":"⌂ LIFE DISTRICT · 住宅地区"));
  if(zone!==state.currentZone){state.currentZone=zone;$("#district").textContent=zone;const area=px>6?(pz< -6?"future":pz>6?"commerce":"central"):px< -6?(pz< -6?"nature":pz>6?"residential":"central"):"central";missionEvent("visit",area)}
