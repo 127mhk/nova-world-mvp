@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.4</title>
+<title>NOVA WORLD — Prototype 1.5</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.4</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.5</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -124,7 +124,7 @@ async function cloudLoad(){
   if(!data){alert("クラウドに保存データがまだありません。\n先に「現在の世界をクラウドに保存」を押してください。");return}
   const d=validateBackup({format:"nova-world-save",version:1,data:data.save_data});
   if(!confirm("クラウド保存（保存日時: "+cloudDateTime(data.updated_at)+"）を読み込むと、この端末の現在のデータを上書きします。先にJSONバックアップを取ることをおすすめします。続けますか？")){toast("読み込みを中止しました。端末のデータは変わっていません",4000);return}
-  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{}}));
+  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{}}));
   alert("✅ クラウドから復元しました（保存日時: "+cloudDateTime(data.updated_at)+"）。\n画面を再読み込みします。");
   location.reload();
  }catch(e){alert("❌ クラウドから読み込めませんでした。\n理由："+cloudError(e)+"\n端末のデータは変わっていません。")}finally{cloudBusy=false}
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.4</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.5</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -163,7 +163,7 @@ function cloudPanel(){
 }
 
 const state = {
- missions: {}, visited: {}, plot: {x:43,z:43}, quests: {},
+ missions: {}, visited: {}, plot: {x:43,z:43}, quests: {}, relations: {},
  credits: 100,
  items: [],
  sold: [],
@@ -176,9 +176,9 @@ const state = {
 }
 try {
  const saved = JSON.parse(localStorage.getItem("nova-world-save") || "null");
- if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{}}
+ if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{};state.relations=(saved.relations&&typeof saved.relations==="object"&&!Array.isArray(saved.relations))?saved.relations:{}}
 } catch(e){}
-function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests}))}catch(e){};$("#credits").textContent=state.credits}
+function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations}))}catch(e){};$("#credits").textContent=state.credits}
 function toast(s,ms=2100){const t=$("#toast");t.textContent=s;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",ms)}
 $("#credits").textContent=state.credits;
 
@@ -547,6 +547,48 @@ function npcMemory(n){
 }
 function affinityLabel(a){return a>=60?"親しい仲間":a>=30?"気の合う知り合い":a>=10?"顔なじみ":"はじめまして"}
 
+// NOVA 1.5: resident-to-resident relationships.
+// Backward compatible like 1.3 quests: pair affinity lives in a new
+// "relations" key inside the existing "nova-world-save" entry, so old
+// saves, JSON backups and cloud saves without it load as {} and keep
+// working. Pairs start from a lived-in base value and grow each time
+// the two residents talk to each other.
+const RELATION_BASE={"aya-leo":42,"aya-mira":38,"aya-ren":30,"aya-sol":24,"leo-mira":36,"leo-ren":22,"leo-sol":34,"mira-ren":33,"mira-sol":40,"ren-sol":28};
+function relationKey(a,b){return [a,b].sort().join("-")}
+function relationState(a,b){
+ const key=relationKey(a,b);
+ const raw=(state.relations&&typeof state.relations==="object")?state.relations[key]:null;
+ const r=(raw&&typeof raw==="object")?raw:{};
+ const affinity=Number.isFinite(r.affinity)?Math.max(0,Math.min(100,r.affinity)):(RELATION_BASE[key]??20);
+ const talks=Number.isFinite(r.talks)?Math.max(0,r.talks):0;
+ return {key,affinity,talks,lastAt:typeof r.lastAt==="string"?r.lastAt:""};
+}
+function relationLabel(a){return a>=75?"大の仲良し":a>=55?"仲良し":a>=35?"気の合う仲間":a>=18?"顔なじみ":"まだ距離がある"}
+function bumpRelation(a,b,gain){
+ const before=relationState(a,b);
+ const affinity=Math.min(100,before.affinity+gain);
+ state.relations[before.key]={affinity,talks:before.talks+1,lastAt:new Date().toISOString()};
+ save();
+ return {before:before.affinity,affinity};
+}
+function allRelations(){
+ const out=[];
+ for(let i=0;i<npcs.length;i++)for(let j=i+1;j<npcs.length;j++){
+  const a=npcs[i],b=npcs[j],r=relationState(a.id,b.id);
+  out.push({a,b,affinity:r.affinity,talks:r.talks});
+ }
+ return out.sort((x,y)=>y.affinity-x.affinity);
+}
+function closestFriend(n){
+ let best=null;
+ for(const o of npcs){
+  if(o.id===n.id)continue;
+  const r=relationState(n.id,o.id);
+  if(!best||r.affinity>best.affinity)best={npc:o,affinity:r.affinity};
+ }
+ return best;
+}
+
 const createdMeshes=[];
 function colorFor(text){if(/青|ブルー|水色|光る|氷/.test(text))return 0x69b9d0;if(/赤|朱|ピンク|花/.test(text))return 0xd78d9c;if(/金|黄|黄金|光/.test(text))return 0xe3bd68;if(/紫|むらさき/.test(text))return 0x9b8bd0;if(/白|雪/.test(text))return 0xecebe2;if(/黒|暗/.test(text))return 0x34434a;if(/緑|木|植物|葉/.test(text))return 0x76a77a;return 0xb8c6c0}
 function inferType(text){if(/椅子|イス|chair/.test(text))return "chair";if(/木|机|テーブル|table/.test(text))return "table";if(/街灯|ランプ|灯|light/.test(text))return "lamp";if(/木|植物|花|鉢|plant/.test(text))return "plant";if(/箱|宝箱|crate/.test(text))return "crate";return "crystal"}
@@ -587,7 +629,8 @@ function talk(){
  leo:`こんにちは、LEOです。住宅地区で暮らしています。${remembered||"この街で新しい暮らしを始めました。"}${warm}「${n.catchphrase}」。暮らしの工夫なら任せてください。`
  }[n.id];
  const chips=n.topics.map(t=>`<button class="chip" data-topic="${escapeHtml(t.label)}">${escapeHtml(t.label)}</button>`).join("");
- $("#dialog").innerHTML=`<h2>${n.name} <span class="small">· ${n.role} · ${escapeHtml(n.trait)}</span></h2><p class="small">好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）· 会話 ${mem.count}回${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</p><div id="chatLog"><div class="msg">${escapeHtml(n.name+"："+intro)}</div></div><div id="questBox">${questHtml(n)}</div><div class="row"><input id="chatInput" placeholder="住人に話しかける…" maxlength="180"><button class="primary" id="sendChat">送信</button></div><div class="chips">${chips}</div><button id="closeDialog" style="width:100%;margin-top:8px">閉じる</button>`;
+ const friend=closestFriend(n);
+ $("#dialog").innerHTML=`<h2>${n.name} <span class="small">· ${n.role} · ${escapeHtml(n.trait)}</span></h2><p class="small">好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）· 会話 ${mem.count}回${friend?` · 仲良し：${escapeHtml(friend.npc.name)}（${relationLabel(friend.affinity)}）`:""}${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}</p><div id="chatLog"><div class="msg">${escapeHtml(n.name+"："+intro)}</div></div><div id="questBox">${questHtml(n)}</div><div class="row"><input id="chatInput" placeholder="住人に話しかける…" maxlength="180"><button class="primary" id="sendChat">送信</button></div><div class="chips">${chips}</div><button id="closeDialog" style="width:100%;margin-top:8px">閉じる</button>`;
  $("#dialogBackdrop").classList.add("open");
  $("#sendChat").onclick=()=>sendChat(n);
  $("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendChat(n)});
@@ -894,11 +937,16 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.4</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、ときどき住人同士でも会話します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.5</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深めていきます。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
   const q=questDef(n.id);
   html+=`<div class="item" style="margin:7px 0"><b>${n.name} · ${n.role}</b><span class="small">${escapeHtml(n.trait)}<br>いま：${escapeHtml(n.activity)}（${escapeHtml(n.place||'街の中')}）<br>口癖：「${escapeHtml(n.catchphrase)}」<br>得意話題：${n.topics.map(t=>escapeHtml(t.label)).join(" / ")}<br>会話 ${mem.count}回 · 好感度 ${mem.affinity}（${affinityLabel(mem.affinity)}）${mem.topicLabel?` · 前回の話題：${escapeHtml(mem.topicLabel)}`:""}<br>💌 お願い「${escapeHtml(q.title)}」：${questStatusLabel(q)}</span><button data-npc="${n.id}">住人のところへ</button></div>`;
+ }
+ html+='<h2 style="margin-top:14px">🤝 住人同士の関係</h2><p class="small">住人同士が会話するたびに仲が深まります。広場で交流する時間帯（昼・夕方）に、近くで見守ってみてください。</p>';
+ for(const r of allRelations()){
+  const hearts="♥".repeat(Math.max(1,Math.round(r.affinity/20)))+"♡".repeat(Math.max(0,5-Math.round(r.affinity/20)));
+  html+=`<div class="item" style="margin:7px 0"><b>${escapeHtml(r.a.name)} × ${escapeHtml(r.b.name)}</b><span class="small">${hearts} ${relationLabel(r.affinity)}（${r.affinity}）· 会話 ${r.talks}回</span></div>`;
  }
  html+='<p class="small">実際の生成AI、他プレイヤーとの共有は未実装です。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
@@ -914,7 +962,7 @@ function societyPanel(){
 function backupData(){
  return {format:"nova-world-save",version:1,exportedAt:new Date().toISOString(),
   data:{credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,
-        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests}};
+        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations}};
 }
 function validateBackup(b){
  if(!b||b.format!=="nova-world-save"||b.version!==1||!b.data||typeof b.data!=="object")throw Error("NOVA WORLDのバックアップ形式ではありません");
@@ -929,6 +977,8 @@ function validateBackup(b){
  }
  // 1.3 additive key: older backups/cloud saves have no "quests" and stay valid.
  if(d.quests!==undefined&&(d.quests===null||typeof d.quests!=="object"||Array.isArray(d.quests)))throw Error("保存データが不正です");
+ // 1.5 additive key: older backups/cloud saves have no "relations" and stay valid.
+ if(d.relations!==undefined&&(d.relations===null||typeof d.relations!=="object"||Array.isArray(d.relations)))throw Error("保存データが不正です");
  return d;
 }
 function backupPanel(){
@@ -946,7 +996,7 @@ function backupPanel(){
   try{
    const d=validateBackup(JSON.parse(await f.text()));
    if(!confirm("現在の作品・NOVA・会話記録をバックアップの内容で上書きします。続けますか？"))return;
-   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{}};
+   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{}};
    localStorage.setItem("nova-world-save",JSON.stringify(payload));
    alert("復元しました。画面を再読み込みします。");location.reload();
   }catch(err){alert("読み込みできませんでした："+err.message)}
@@ -1213,6 +1263,27 @@ function updateRoutines(dt,now){
  }
 }
 
+
+// NOVA 1.5: once a pair is close (affinity 55+), their exchanges turn
+// warmer; at 35+ a friendly tail line is added. Every completed
+// exchange deepens the pair's relationship by +2.
+const WARM_EXCHANGES={
+ "mira-ren":["REN、あなたの作品を見ると、この街の未来が見える気がします。","……MIRAにそう言われると、作りがいがある。"],
+ "mira-sol":["SOL、広場のにぎわいはあなたの笑顔から始まってますね。","MIRAの案内があってこそですよ。いい街にしましょう！"],
+ "aya-leo":["LEO、住宅地区の緑、一緒に育てていきましょうね。","ええ。AYAさんと話すと、暮らしが豊かになります。"],
+ "ren-sol":["SOL、お前の目利きは認めてる。売り方も悪くない。","RENに褒められるとは！長く使える品を届けますよ。"],
+ "leo-mira":["MIRA、新しい住人の歓迎会、また一緒に開きましょう。","もちろんです。LEOがいると、みんな安心しますから。"],
+ "aya-mira":["MIRA、観察記録を街の案内に使ってもらえて嬉しいです。","AYAの記録は、この街の宝物ですよ。"],
+ "leo-sol":["SOL、暮らしの品、いつも助かってます。","LEOの工夫を聞くと、仕入れの参考になるんですよ！"],
+ "aya-ren":["REN、木の性質を一緒に確かめましょう。素材も生きています。","……AYAの観察は正確だ。頼りにしてる。"]
+};
+function exchangeLines(ex){
+ const r=relationState(ex.a,ex.b);
+ if(r.affinity>=55&&WARM_EXCHANGES[r.key])return WARM_EXCHANGES[r.key];
+ if(r.affinity>=35)return [ex.lines[0],ex.lines[1]+" また話しましょう。"];
+ return ex.lines;
+}
+
 // NOVA 1.0: occasional resident-to-resident conversations shown as speech bubbles.
 // Timer-driven and projection only while a bubble is visible, to keep mobile cost low.
 const NPC_EXCHANGES=[
@@ -1241,11 +1312,18 @@ function runNpcExchange(){
  if(!candidates.length){scheduleNpcExchange(12000);return}
  const ex=candidates[Math.floor(Math.random()*candidates.length)];
  const a=npcs.find(v=>v.id===ex.a),b=npcs.find(v=>v.id===ex.b);
- showNpcBubble(a,ex.lines[0]);
+ const lines=exchangeLines(ex);
+ showNpcBubble(a,lines[0]);
  bubbleTimer=setTimeout(()=>{
   if(document.hidden){hideNpcBubble();scheduleNpcExchange(15000);return}
-  showNpcBubble(b,ex.lines[1]);
-  bubbleTimer=setTimeout(()=>{hideNpcBubble();scheduleNpcExchange(22000+Math.random()*18000)},3600);
+  showNpcBubble(b,lines[1]);
+  bubbleTimer=setTimeout(()=>{
+   hideNpcBubble();
+   const rel=bumpRelation(ex.a,ex.b,2);
+   if([35,55,75].some(t=>rel.before<t&&rel.affinity>=t))
+    toast("🤝 "+a.name+"と"+b.name+"の仲が深まりました："+relationLabel(rel.affinity),4200);
+   scheduleNpcExchange(22000+Math.random()*18000);
+  },3600);
  },3600);
 }
 scheduleNpcExchange(14000);
