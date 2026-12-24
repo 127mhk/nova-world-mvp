@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 1.5</title>
+<title>NOVA WORLD — Prototype 1.6</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.5</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 1.6</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -124,7 +124,7 @@ async function cloudLoad(){
   if(!data){alert("クラウドに保存データがまだありません。\n先に「現在の世界をクラウドに保存」を押してください。");return}
   const d=validateBackup({format:"nova-world-save",version:1,data:data.save_data});
   if(!confirm("クラウド保存（保存日時: "+cloudDateTime(data.updated_at)+"）を読み込むと、この端末の現在のデータを上書きします。先にJSONバックアップを取ることをおすすめします。続けますか？")){toast("読み込みを中止しました。端末のデータは変わっていません",4000);return}
-  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{}}));
+  localStorage.setItem("nova-world-save",JSON.stringify({credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{},economy:(d.economy&&typeof d.economy==="object"&&!Array.isArray(d.economy))?d.economy:{}}));
   alert("✅ クラウドから復元しました（保存日時: "+cloudDateTime(data.updated_at)+"）。\n画面を再読み込みします。");
   location.reload();
  }catch(e){alert("❌ クラウドから読み込めませんでした。\n理由："+cloudError(e)+"\n端末のデータは変わっていません。")}finally{cloudBusy=false}
@@ -147,7 +147,7 @@ async function cloudLogin(mode){
  }catch(e){alert("❌ "+(mode==="signup"?"登録":"ログイン")+"できませんでした。\n理由："+cloudError(e))}finally{cloudBusy=false}
 }
 function cloudPanel(){
- let html='<h2>🔐 NOVA クラウド 1.5</h2>';
+ let html='<h2>🔐 NOVA クラウド 1.6</h2>';
  if(!cloudConfigured){html+='<p>Supabaseの接続先が未設定です。index.htmlのSUPABASE_URLとSUPABASE_PUBLISHABLE_KEYを設定し、データベースのSQLを実行してください。</p><p class="small">設定が終わるまでは従来どおり端末内保存・JSONバックアップが使えます。</p>'}
  else if(!supabaseClient){html+='<p>Supabaseに接続できません。ネット接続と設定を確認してください。</p>'}
  else if(!cloudUser){html+='<p>メールアドレスで登録・ログインすると、自分専用の世界データをクラウドに保存できます。</p><input id="cloudEmail" type="email" autocomplete="email" placeholder="メールアドレス"><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" style="margin-top:8px"><button id="cloudSignIn" class="primary" style="width:100%;margin-top:8px">ログイン</button><button id="cloudSignUp" style="width:100%;margin-top:8px">新規登録</button><p class="small">メール確認が有効な場合は、受信メールのリンクから確認してください。</p>'}
@@ -163,7 +163,7 @@ function cloudPanel(){
 }
 
 const state = {
- missions: {}, visited: {}, plot: {x:43,z:43}, quests: {}, relations: {},
+ missions: {}, visited: {}, plot: {x:43,z:43}, quests: {}, relations: {}, economy: {},
  credits: 100,
  items: [],
  sold: [],
@@ -176,9 +176,9 @@ const state = {
 }
 try {
  const saved = JSON.parse(localStorage.getItem("nova-world-save") || "null");
- if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{};state.relations=(saved.relations&&typeof saved.relations==="object"&&!Array.isArray(saved.relations))?saved.relations:{}}
+ if(saved){state.credits=saved.credits ?? 100;state.items=saved.items||[];state.sold=saved.sold||[];state.memories=saved.memories||{};state.missions=saved.missions||{};state.visited=saved.visited||{};state.plot=saved.plot||{x:43,z:43};state.quests=(saved.quests&&typeof saved.quests==="object")?saved.quests:{};state.relations=(saved.relations&&typeof saved.relations==="object"&&!Array.isArray(saved.relations))?saved.relations:{};state.economy=(saved.economy&&typeof saved.economy==="object"&&!Array.isArray(saved.economy))?saved.economy:{}}
 } catch(e){}
-function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations}))}catch(e){};$("#credits").textContent=state.credits}
+function save(){try{localStorage.setItem("nova-world-save",JSON.stringify({credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations,economy:state.economy}))}catch(e){};$("#credits").textContent=state.credits}
 function toast(s,ms=2100){const t=$("#toast");t.textContent=s;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",ms)}
 $("#credits").textContent=state.credits;
 
@@ -684,9 +684,110 @@ function createPanel(){
  };
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+// NOVA 1.6: creation, work and the first sprout of an economy.
+// Each resident turns their daytime work into a product listed on the
+// market. Buying it moves NOVA from the player into that resident's
+// wallet; residents in turn buy the player's listed works, so NOVA
+// circulates between residents and player. Backward compatible like
+// 1.3/1.5: everything lives in a new "economy" key inside the existing
+// "nova-world-save" entry, so old saves, JSON backups and cloud saves
+// without it load as {} and keep working. No new timers or lights:
+// production happens when the market/society panel opens or a sale
+// completes, keeping the mobile budget unchanged.
+const RESIDENT_WORK={
+ mira:{work:"街の案内",wallet:90,products:[{name:"街歩きガイドブック",price:25},{name:"広場イベントの案内札",price:18},{name:"夕焼けスポット地図",price:30}]},
+ ren:{work:"工房の制作",wallet:110,products:[{name:"手作りの木の椅子",price:45},{name:"真鍮の小さな街灯",price:40},{name:"工房の道具箱",price:35}]},
+ sol:{work:"マーケットの商い",wallet:140,products:[{name:"季節の贈り物セット",price:38},{name:"広場の福袋",price:28},{name:"商人の目利き小物入れ",price:22}]},
+ aya:{work:"自然地区の研究",wallet:80,products:[{name:"自然地区のハーブ束",price:20},{name:"季節の観察ノート",price:26},{name:"木陰の苗ポット",price:24}]},
+ leo:{work:"暮らしの工夫",wallet:85,products:[{name:"暮らしの収納かご",price:22},{name:"近所づきあいのお裾分けセット",price:16},{name:"朝の支度チェック札",price:15}]}
+};
+function economyState(){
+ const raw=(state.economy&&typeof state.economy==="object"&&!Array.isArray(state.economy))?state.economy:{};
+ const wallets={};
+ for(const n of npcs){
+  const w=raw.wallets&&typeof raw.wallets==="object"?raw.wallets[n.id]:null;
+  wallets[n.id]=Number.isFinite(w)?Math.max(0,Math.min(100000,Math.round(w))):RESIDENT_WORK[n.id].wallet;
+ }
+ const listings=Array.isArray(raw.listings)?raw.listings.filter(l=>l&&typeof l.id==="string"&&RESIDENT_WORK[l.seller]&&typeof l.name==="string"&&Number.isFinite(l.price)).slice(-40):[];
+ const ledger=Array.isArray(raw.ledger)?raw.ledger.filter(e=>e&&typeof e.label==="string"&&Number.isFinite(e.amount)).slice(0,30):[];
+ const produced={};
+ for(const n of npcs){
+  const c=raw.produced&&typeof raw.produced==="object"?raw.produced[n.id]:null;
+  produced[n.id]=Number.isFinite(c)?Math.max(0,Math.round(c)):0;
+ }
+ return {wallets,listings,ledger,produced,seq:Number.isFinite(raw.seq)?Math.max(0,Math.round(raw.seq)):0};
+}
+function produceListing(eco,npcId){
+ const work=RESIDENT_WORK[npcId];
+ const idx=eco.produced[npcId]%work.products.length;
+ const prod=work.products[idx];
+ eco.produced[npcId]+=1;eco.seq+=1;
+ const listing={id:"r"+eco.seq,seller:npcId,name:prod.name,price:prod.price,status:"listed",at:new Date().toISOString()};
+ eco.listings.push(listing);
+ return listing;
+}
+function ensureEconomy(){
+ const eco=economyState();
+ let changed=false;
+ for(const n of npcs){
+  if(!eco.listings.some(l=>l.seller===n.id&&l.status==="listed")){produceListing(eco,n.id);changed=true}
+ }
+ state.economy=eco;
+ if(changed)save();
+ return eco;
+}
+function ledgerPush(eco,from,to,amount,label){
+ eco.ledger.unshift({at:new Date().toISOString(),from,to,amount,label});
+ eco.ledger=eco.ledger.slice(0,30);
+}
+function actorName(id){if(id==="player")return "あなた";const n=npcs.find(v=>v.id===id);return n?n.name:id}
+function buyResidentListing(id){
+ const eco=ensureEconomy();
+ const l=eco.listings.find(x=>x.id===id&&x.status==="listed");
+ if(!l)return;
+ if(state.credits<l.price){toast("NOVAが足りません");return}
+ state.credits-=l.price;
+ eco.wallets[l.seller]+=l.price;
+ l.status="sold";
+ ledgerPush(eco,"player",l.seller,l.price,"「"+l.name+"」を購入");
+ state.sold.push({name:l.name,price:l.price,seller:l.seller});
+ const next=produceListing(eco,l.seller); // work continues: a new piece reaches the shelf
+ state.economy=eco;save();renderShop();
+ toast(actorName(l.seller)+"の「"+l.name+"」を購入！ 次の仕事「"+next.name+"」も並びました",4200);
+}
+function sellToResident(itemId){
+ const eco=ensureEconomy();
+ const it=state.items.find(x=>x.id===itemId&&x.listed);
+ if(!it)return;
+ const price=Number.isFinite(it.price)?it.price:20;
+ // SOL the merchant looks first, then whoever can afford it.
+ const order=["sol","mira","ren","aya","leo"];
+ const buyerId=order.find(id=>eco.wallets[id]>=price);
+ if(!buyerId){toast("いま買える住人がいません。住人の品を買うと、住人の財布にNOVAが戻ります",4200);return}
+ eco.wallets[buyerId]-=price;
+ state.credits+=price;
+ it.listed=false;
+ ledgerPush(eco,buyerId,"player",price,"あなたの「"+it.name+"」を購入");
+ state.sold.push({name:it.name,price,buyer:buyerId});
+ state.economy=eco;save();renderShop();
+ toast(actorName(buyerId)+"があなたの「"+it.name+"」を "+price+" NOVAで買いました！",4200);
+}
+function economyHtml(eco){
+ let html='<h2 style="margin-top:14px">✦ NOVAの循環</h2><p class="small">あなたの財布：'+state.credits+' NOVA。住人の品を買うと住人の財布へ、あなたの出品を住人が買うとあなたへ、NOVAが巡ります。</p>';
+ for(const n of npcs){
+  const listed=eco.listings.find(l=>l.seller===n.id&&l.status==="listed");
+  html+=`<div class="item" style="margin:7px 0"><b>${escapeHtml(n.name)} · ${escapeHtml(RESIDENT_WORK[n.id].work)}</b><span class="small">財布 ${eco.wallets[n.id]} NOVA · 仕事の成果 ${eco.produced[n.id]}点${listed?` · 出品中「${escapeHtml(listed.name)}」${listed.price} NOVA`:""}</span></div>`;
+ }
+ if(eco.ledger.length){
+  html+='<p class="small">最近の取引：<br>'+eco.ledger.slice(0,5).map(e=>escapeHtml(actorName(e.from)+" → "+actorName(e.to)+" "+e.amount+" NOVA · "+e.label)).join("<br>")+'</p>';
+ }
+ return html;
+}
+
 function renderInventory(){
  closeDrawer();
- let html=`<h2>▦ マイ作品</h2><p>作った作品を確認し、マーケットに出品できます。</p>`;
+ let html=`<h2>▦ マイ作品</h2><p>作った作品を確認し、マーケットに出品できます。出品した作品は、マーケットで住人が買ってくれることがあります。</p>`;
  if(!state.items.length)html+=`<p>まだ作品がありません。まずは「作品を創作」から作ってみましょう。</p>`;
  html+='<div id="items">';
  for(const it of state.items){const listed=it.listed;html+=`<div class="item"><b>${escapeHtml(it.name)}</b><span class="small">${it.type} · ${listed?"出品中":"未出品"}</span><button data-list="${it.id}">${listed?"出品を取り下げ":"20 NOVAで出品"}</button></div>`}
@@ -695,14 +796,26 @@ function renderInventory(){
  $("#drawer").querySelectorAll("[data-list]").forEach(b=>b.onclick=()=>{const it=state.items.find(x=>x.id===b.dataset.list);if(!it)return;it.listed=!it.listed;it.price=20;if(it.listed)questEvent("list",it.type);save();renderInventory();toast(it.listed?"マーケットに出品しました":"出品を取り下げました")});
 }
 function renderShop(){
- closeDrawer();let listed=state.items.filter(x=>x.listed);
- let html=`<h2>◇ NOVAマーケット</h2><p>街の創作者が作った作品を、ゲーム内ポイントNOVAで購入するテスト用ショップです。</p>`;
- if(!listed.length)html+=`<p>現在出品中の作品はありません。自分の作品を作って出品してみましょう。</p>`;
+ closeDrawer();
+ const eco=ensureEconomy();
+ let html=`<h2>◇ NOVAマーケット</h2><p>住人たちが仕事で作った品と、あなたの作品が並ぶ市場です。NOVAは住人とあなたの間を巡ります。</p>`;
+ html+='<h2 style="margin-top:12px">🏠 住人の仕事成果</h2><div id="residentItems">';
+ for(const n of npcs){
+  const l=eco.listings.find(x=>x.seller===n.id&&x.status==="listed");
+  if(!l)continue;
+  html+=`<div class="item"><b>${escapeHtml(l.name)}</b><span class="small">${escapeHtml(n.name)} · ${escapeHtml(RESIDENT_WORK[n.id].work)} · ${l.price} NOVA</span><button data-buy-resident="${l.id}">購入する</button></div>`;
+ }
+ html+='</div><h2 style="margin-top:12px">▦ あなたの出品</h2>';
+ const listed=state.items.filter(x=>x.listed);
+ if(!listed.length)html+=`<p>現在出品中の作品はありません。「マイ作品」から出品すると、住人が買いに来ます。</p>`;
  html+='<div id="items">';
- for(const it of listed){html+=`<div class="item"><b>${escapeHtml(it.name)}</b><span class="small">${it.price} NOVA</span><button data-buy="${it.id}">購入する</button></div>`}
- html+='</div><p class="small">購入は試作用のゲーム内取引です。現実のお金の決済・換金はありません。</p>';
+ for(const it of listed){html+=`<div class="item"><b>${escapeHtml(it.name)}</b><span class="small">${it.price} NOVA</span><button data-sell-resident="${it.id}">住人に見てもらう</button></div>`}
+ html+='</div>';
+ html+=economyHtml(eco);
+ html+='<p class="small">購入は試作用のゲーム内取引です。現実のお金の決済・換金はありません。</p>';
  openDrawer(html);
- $("#drawer").querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{const it=state.items.find(x=>x.id===b.dataset.buy);if(!it)return;if(state.credits<it.price){toast("NOVAが足りません");return}state.credits-=it.price;it.listed=false;state.sold.push({name:it.name,price:it.price});save();renderShop();toast("購入しました（試作用）")});
+ $("#drawer").querySelectorAll("[data-buy-resident]").forEach(b=>b.onclick=()=>buyResidentListing(b.dataset.buyResident));
+ $("#drawer").querySelectorAll("[data-sell-resident]").forEach(b=>b.onclick=()=>sellToResident(b.dataset.sellResident));
 }
 
 // NOVA 0.4: single-device mission loop. All rewards are demo-only NOVA points.
@@ -937,7 +1050,7 @@ function editItem(id){
 
 // NOVA 0.6: offline society simulation (not a generative AI service).
 function societyPanel(){
- let html='<h2>♧ NOVA AI社会 1.5</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深めていきます。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
+ let html='<h2>♧ NOVA AI社会 1.6</h2><p>'+escapeHtml(weatherLabel())+'<br>'+escapeHtml(eventLabel())+'</p><p>住人たちは街の時刻に合わせて生活リズムを刻み、住人同士でも会話して少しずつ仲を深め、仕事の成果をマーケットに出品します。話しかけると「お願い」を引き受けられ、達成して報告すると好感度が上がり、住人は助けてもらったことを覚えます。これは無料で動く簡易生活シミュレーションです。</p>';
  for(const n of npcs){
   const mem=npcMemory(n);
   const q=questDef(n.id);
@@ -948,6 +1061,7 @@ function societyPanel(){
   const hearts="♥".repeat(Math.max(1,Math.round(r.affinity/20)))+"♡".repeat(Math.max(0,5-Math.round(r.affinity/20)));
   html+=`<div class="item" style="margin:7px 0"><b>${escapeHtml(r.a.name)} × ${escapeHtml(r.b.name)}</b><span class="small">${hearts} ${relationLabel(r.affinity)}（${r.affinity}）· 会話 ${r.talks}回</span></div>`;
  }
+ html+=economyHtml(ensureEconomy());
  html+='<p class="small">実際の生成AI、他プレイヤーとの共有は未実装です。住人の記憶は端末保存・JSONバックアップ・クラウド保存に含まれます。</p><button id="societyClose" style="width:100%">閉じる</button>';
  openDrawer(html);
  $("#drawer").querySelectorAll("[data-npc]").forEach(b=>b.onclick=()=>{
@@ -962,7 +1076,7 @@ function societyPanel(){
 function backupData(){
  return {format:"nova-world-save",version:1,exportedAt:new Date().toISOString(),
   data:{credits:state.credits,items:state.items,sold:state.sold,memories:state.memories,
-        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations}};
+        missions:state.missions,visited:state.visited,plot:state.plot,quests:state.quests,relations:state.relations,economy:state.economy}};
 }
 function validateBackup(b){
  if(!b||b.format!=="nova-world-save"||b.version!==1||!b.data||typeof b.data!=="object")throw Error("NOVA WORLDのバックアップ形式ではありません");
@@ -979,6 +1093,8 @@ function validateBackup(b){
  if(d.quests!==undefined&&(d.quests===null||typeof d.quests!=="object"||Array.isArray(d.quests)))throw Error("保存データが不正です");
  // 1.5 additive key: older backups/cloud saves have no "relations" and stay valid.
  if(d.relations!==undefined&&(d.relations===null||typeof d.relations!=="object"||Array.isArray(d.relations)))throw Error("保存データが不正です");
+ // 1.6 additive key: older backups/cloud saves have no "economy" and stay valid.
+ if(d.economy!==undefined&&(d.economy===null||typeof d.economy!=="object"||Array.isArray(d.economy)))throw Error("保存データが不正です");
  return d;
 }
 function backupPanel(){
@@ -996,7 +1112,7 @@ function backupPanel(){
   try{
    const d=validateBackup(JSON.parse(await f.text()));
    if(!confirm("現在の作品・NOVA・会話記録をバックアップの内容で上書きします。続けますか？"))return;
-   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{}};
+   const payload={credits:d.credits,items:d.items,sold:d.sold||[],memories:d.memories||{},missions:d.missions||{},visited:d.visited||{},plot:d.plot||{x:43,z:43},quests:(d.quests&&typeof d.quests==="object")?d.quests:{},relations:(d.relations&&typeof d.relations==="object"&&!Array.isArray(d.relations))?d.relations:{},economy:(d.economy&&typeof d.economy==="object"&&!Array.isArray(d.economy))?d.economy:{}};
    localStorage.setItem("nova-world-save",JSON.stringify(payload));
    alert("復元しました。画面を再読み込みします。");location.reload();
   }catch(err){alert("読み込みできませんでした："+err.message)}
