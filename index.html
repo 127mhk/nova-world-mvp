@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 2.2</title>
+<title>NOVA WORLD — Prototype 2.3</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.2</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.3</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -616,6 +616,167 @@ const waterfallStreaks=[];
  const bush=mat(0x35684a);
  for(const [x,z] of [[-24,-12],[-12,-13],[-25,-21],[-10,-25],[-15,-8.5]]){
   const b=sphere(decor,.65,bush,x,.45,z);b.scale.y=.65;b.castShadow=false;
+ }
+}
+
+// NOVA 2.3: more buildings and scenery toward the final-image concept —
+// distant mountains and skyline on every side, a stepped glass tower and
+// observatory, an elevated monorail with a moving train, market stalls and
+// cafe terraces, cottages with gardens, cherry trees and bamboo by the
+// pond, a south canal with a bridge, wind turbines and a drifting balloon.
+// Shared cached geometry, shared materials, no extra lights, no external
+// assets and no save-data change, so the mobile budget stays intact.
+const novaTrain=new THREE.Group(),novaTurbines=[],novaBalloon=new THREE.Group();
+{
+ const _g={};
+ const geo=(k,make)=>_g[k]||(_g[k]=make());
+ const put=(parent,g,m,x,y,z)=>{const q=new THREE.Mesh(g,m);q.position.set(x,y,z);q.receiveShadow=true;parent.add(q);return q};
+ const bx=(parent,w,h,d,m,x,y,z)=>put(parent,geo("b"+w+"_"+h+"_"+d,()=>new THREE.BoxGeometry(w,h,d)),m,x,y,z);
+ const cy=(parent,rt,rb,h,m,x,y,z,seg=10)=>put(parent,geo("c"+rt+"_"+rb+"_"+h+"_"+seg,()=>new THREE.CylinderGeometry(rt,rb,h,seg)),m,x,y,z);
+ const sp=(parent,r,m,x,y,z)=>put(parent,geo("s"+r,()=>new THREE.SphereGeometry(r,10,8)),m,x,y,z);
+ const cn=(parent,r,h,m,x,y,z,seg=10)=>put(parent,geo("k"+r+"_"+h+"_"+seg,()=>new THREE.ConeGeometry(r,h,seg)),m,x,y,z);
+ const glass2=new THREE.MeshStandardMaterial({color:0x8fc3d4,metalness:.3,roughness:.07,transparent:true,opacity:.85,emissive:0x2c5a6e,emissiveIntensity:.3,envMapIntensity:1.5});
+ const silhouette=mat(0x5f7d8c,.85,.15),silhouette2=mat(0x4d6a7d,.85,.15);
+ const mountain=mat(0x4a6b66,.95),mountain2=mat(0x5d7f74,.95),snow=mat(0xf2ede2,.9);
+ // Distant mountain ring softened by fog, with pale caps.
+ for(let i=0;i<10;i++){
+  const a=i/10*Math.PI*2+.32,r=70+(i%3)*4,h=13+(i*5%11);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  cn(decor,11+(i%4)*2.4,h,i%2?mountain:mountain2,x,h/2-1,z,7);
+  cn(decor,3.4,h*.3,snow,x,h*.85-1,z,7);
+ }
+ // Skyline silhouettes on the east, south and west edges (north exists),
+ // each with one warm lit band so evenings read as a living city.
+ for(let i=0;i<14;i++){
+  const side=i%3,t=-42+(i*6.7)%84,h=8+(i*7%15);
+  const x=side===0?52:side===1?t:-52, z=side===0?t:side===1?52:t;
+  bx(decor,4.4,h,4.2,i%2?silhouette:silhouette2,x,h/2,z);
+  bx(decor,4.5,.5,4.3,warmGlass,x,h*.68,z);
+ }
+ // North-east additions: stepped glass tower, observatory dome, sky bridge.
+ {
+  const g=new THREE.Group();g.position.set(30,0,-14);decor.add(g);
+  cy(g,3.1,3.6,7,glass2,0,3.5,0,14);cy(g,2.3,2.8,6,glass2,0,10,0,14);cy(g,1.4,1.9,5,glass2,0,15.5,0,12);
+  for(const y of [7,13,18]){const ring=put(g,geo("ring"+y,()=>new THREE.TorusGeometry(3.35-(y-7)*.16,.06,6,26)),wallLight,0,y,0);ring.rotation.x=Math.PI/2}
+  cy(g,.05,.14,4,titanium,0,20,0,6);sp(g,.26,lampGlow,0,22.1,0);
+ }
+ {
+  const g=new THREE.Group();g.position.set(29,0,-26);decor.add(g);
+  cy(g,2.5,2.9,5.5,facade,0,2.75,0,14);
+  const dome=sp(g,2.6,glass2,0,5.5,0);dome.scale.y=.62;
+  const scope=cy(g,.16,.22,2.6,titanium,.7,6.6,0,8);scope.rotation.z=-.7;
+  bx(g,1.1,1.9,.1,warmGlass,0,.95,2.72);
+ }
+ { // sky bridge between the two tallest existing towers
+  const bridge=bx(decor,10.5,.55,1.5,glass2,22,11.5,-22);bridge.rotation.y=Math.atan2(-8,6);
+  bx(decor,10.5,.12,1.7,emissiveTrim,22,11.85,-22).rotation.y=bridge.rotation.y;
+ }
+ // Elevated monorail ring with a three-car train circling the town.
+ {
+  const track=put(decor,geo("track",()=>new THREE.TorusGeometry(34,.13,6,72)),titanium,0,9,0);
+  track.rotation.x=Math.PI/2;
+  const track2=put(decor,geo("track",()=>new THREE.TorusGeometry(34,.13,6,72)),emissiveTrim,0,8.72,0);
+  track2.rotation.x=Math.PI/2;track2.scale.setScalar(.998);
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4+Math.PI/8;
+   cy(decor,.17,.24,9,titanium,Math.cos(a)*34,4.5,Math.sin(a)*34,8);
+  }
+  for(let i=0;i<3;i++){
+   const car=new THREE.Group();car.position.z=-i*2.5;novaTrain.add(car);
+   bx(car,1.15,1.05,2.25,i===0?facade:glass2,0,0,0);
+   bx(car,1.2,.42,2.0,warmGlass,0,.14,0);
+   bx(car,1.25,.14,2.35,emissiveTrim,0,-.58,0);
+  }
+  decor.add(novaTrain);
+ }
+ // South-east market street: stalls with striped awnings and cafe terraces.
+ const awningCols=[0xd97b6c,0x6fa8a0,0xe3b34e,0x9a7fc0];
+ for(let i=0;i<4;i++){
+  const g=new THREE.Group();g.position.set(9.5+i*4.1,0,19);decor.add(g);
+  bx(g,2.6,.95,1.5,mats.wood,0,.48,0);
+  for(const sx of[-1,1])cy(g,.05,.05,1.7,mats.wood,sx*1.2,1.55,.62,6);
+  const awn=bx(g,3.1,.09,2.1,mat(awningCols[i],.7),0,2.45,.12);awn.rotation.x=.24;
+  bx(g,3.1,.1,.5,mats.white,0,2.56,-.35).rotation.x=.24;
+  for(let j=0;j<3;j++)sp(g,.24,mat(awningCols[(i+j+1)%4],.6),-.75+j*.75,1.12,0);
+ }
+ for(const [x,z] of [[7.5,15.5],[23.5,15.5],[7.5,22.5],[23.5,22.5]]){
+  cy(decor,.05,.05,1.9,metal,x,.95,z,6);
+  cn(decor,1.25,.5,mat(0xe8dcc4,.75),x,2.05,z,10);
+  cy(decor,.5,.5,.07,mats.white,x,.78,z,12);
+  cy(decor,.07,.1,.78,metal,x,.39,z,8);
+ }
+ // South-west cottages with pitched roofs, garden fences and flower beds.
+ function cottage(x,z,rot,roofCol){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;decor.add(g);
+  bx(g,3.6,2.3,3.1,facade,0,1.15,0);
+  const roof=cn(g,3.05,1.7,applyTex(mat(roofCol,.85),roofTex,.02),0,3.15,0,4);roof.rotation.y=Math.PI/4;roof.scale.z=.82;
+  bx(g,.85,1.6,.1,mats.wood,0,.8,1.58);
+  bx(g,.8,.85,.08,warmGlass,-1.05,1.45,1.58);bx(g,.8,.85,.08,warmGlass,1.05,1.45,1.58);
+  bx(g,.42,1.1,.42,mats.stone,1.15,3.35,-.6);
+  for(let i=0;i<5;i++)bx(g,.09,.62,.09,mats.wood,-2.2+i*1.1,.31,2.6);
+  bx(g,4.6,.09,.07,mats.wood,0,.55,2.6);
+  for(let i=0;i<4;i++)sp(g,.2,i%2?flowerPink:flowerGold,-1.6+i*1.05,.28,2.15);
+ }
+ cottage(-27,26,.5,0x9a5f4e);cottage(-7.5,17.5,-.45,0x4e7d78);
+ // North-west: cherry trees, bamboo grove, pond pier and stone lanterns.
+ const cherry=applyTex(mat(0xe3a7b8,.9),leafTex,.03);
+ for(const [x,z,s] of [[-12.5,-15,1],[-23,-14.5,.9],[-10,-24,1.05]]){
+  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);decor.add(g);
+  cy(g,.13,.22,2,bark,0,1,0,7);
+  sp(g,.95,cherry,0,2.55,0);sp(g,.68,cherry,.6,2.8,.15);sp(g,.68,cherry,-.58,2.85,-.12);
+ }
+ for(let i=0;i<9;i++){
+  const x=-28.5+(i%3)*.55,z=-19.5+((i/3)|0)*.55,h=3.6+(i%4)*.7;
+  cy(decor,.07,.09,h,mat(0x5d8f5a,.8),x,h/2,z,6);
+  sp(decor,.34,treeLeafB,x,h+.25,z);
+ }
+ { // wooden pier reaching over the pond
+  const deck=bx(decor,4.6,.16,1.3,mats.wood,-15.4,.42,-17.2);deck.rotation.y=.5;
+  for(const [x,z] of [[-17.2,-16.1],[-13.8,-18.1]])cy(decor,.09,.11,.85,mats.wood,x,.2,z,7);
+  bx(decor,.5,.5,.5,mats.wood,-13.6,.75,-18.3);
+ }
+ for(const [x,z] of [[-13,-12.5],[-24,-11],[-9.5,-19]]){
+  cy(decor,.14,.2,.8,mats.stone,x,.4,z,8);
+  bx(decor,.42,.34,.42,lampGlow,x,1.0,z);
+  cn(decor,.45,.3,mats.stone,x,1.32,z,4);
+ }
+ // Plaza flower beds between the banners.
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,x=Math.cos(a)*6.55,z=Math.sin(a)*6.55;
+  const bed=cy(decor,.55,.62,.3,mats.stone,x,.15,z,10);
+  for(let j=0;j<3;j++)sp(decor,.17,mat(awningCols[(i+j)%4],.6),x+(j-1)*.28,.42,z+(j%2?.16:-.16));
+ }
+ // South canal with stone banks and an arched bridge on the avenue.
+ {
+  const canal=put(decor,geo("canal",()=>new THREE.PlaneGeometry(72,3.4)),pondMat,0,.05,33.5);
+  canal.rotation.x=-Math.PI/2;canal.receiveShadow=true;
+  bx(decor,72,.32,.5,mats.stone,0,.14,31.6);bx(decor,72,.32,.5,mats.stone,0,.14,35.4);
+  const arch=put(decor,geo("arch",()=>new THREE.TorusGeometry(2.6,.34,7,18,Math.PI)),mats.stone,0,.1,33.5);
+  arch.rotation.y=Math.PI/2;
+  bx(decor,3.4,.18,6.4,walkMat,0,1.05,33.5);
+  for(const sx of[-1,1])bx(decor,.16,.6,6.4,mats.wood,sx*1.6,1.4,33.5);
+  for(const x of [-24,-12,12,24])cityTree(x,30.2,.8);
+ }
+ // Wind turbines on the horizon; blades turn in updateTown.
+ for(const [x,z] of [[-44,-40],[42,-44]]){
+  const g=new THREE.Group();g.position.set(x,0,z);decor.add(g);
+  cy(g,.22,.4,11,mats.white,0,5.5,0,8);
+  const rotor=new THREE.Group();rotor.position.set(0,11,.5);g.add(rotor);
+  sp(rotor,.42,mats.white,0,0,0);
+  for(let i=0;i<3;i++){
+   const blade=bx(rotor,.34,4.6,.08,mats.white,0,2.3,0);
+   const holder=new THREE.Group();holder.rotation.z=i*Math.PI*2/3;
+   rotor.remove(blade);holder.add(blade);rotor.add(holder);
+  }
+  novaTurbines.push(rotor);
+ }
+ // Drifting hot-air balloon over the town.
+ {
+  const env=sp(novaBalloon,2.1,mat(0xd97b6c,.65),0,0,0);env.scale.y=1.18;
+  const band=cy(novaBalloon,2.12,2.12,.7,mats.white,0,.1,0,14);
+  bx(novaBalloon,.85,.7,.85,mats.wood,0,-3.1,0);
+  for(const sx of[-1,1])cy(novaBalloon,.025,.025,1.5,metal,sx*.38,-2.2,0,5);
+  novaBalloon.position.set(-18,21,-30);decor.add(novaBalloon);
  }
 }
 
@@ -1551,6 +1712,14 @@ function updateTown(dt,now){
  for(const w of waterfallStreaks){
   w.mesh.position.y-=dt*w.speed;
   if(w.mesh.position.y<.4)w.mesh.position.y=5.4;
+ }
+ { // NOVA 2.3 scenery motion: monorail, turbines, balloon (no new timers)
+  const a=now*.000045;
+  novaTrain.position.set(Math.cos(a)*34,9.75,Math.sin(a)*34);
+  novaTrain.rotation.y=-a;
+  for(const r of novaTurbines)r.rotation.z+=dt*.9;
+  novaBalloon.position.x=Math.sin(now*.00005)*26;
+  novaBalloon.position.y=21+Math.sin(now*.0004)*1.1;
  }
  weatherUiTimer-=dt;
  if(weatherUiTimer<=0){weatherUiTimer=5;refreshWeatherUi()} // clock text, 5s cadence
