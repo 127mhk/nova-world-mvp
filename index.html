@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 2.3</title>
+<title>NOVA WORLD — Prototype 2.4</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.3</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.4</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -532,11 +532,11 @@ for(let z=-27;z<=27;z+=7){if(Math.abs(z)<8)continue;cityTree(-5.6,z,.65);cityTre
 // Save-free and light-free: emissive/basic materials and shared low-poly
 // geometry only, so the save format and mobile budget are untouched.
 // Gradient sky dome (one draw call); colors follow the town palette.
-const skyUniforms={top:{value:new THREE.Color(0x7d8fc4)},bottom:{value:new THREE.Color(0xf7c489)}};
+const skyUniforms={top:{value:new THREE.Color(0x7d8fc4)},mid:{value:new THREE.Color(0xe8b48f)},bottom:{value:new THREE.Color(0xf7c489)},sunDir:{value:new THREE.Vector3(-.6,.25,.45)},glowColor:{value:new THREE.Color(0xffb066)},glowStrength:{value:.4}};
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(190,20,12),new THREE.ShaderMaterial({
  side:THREE.BackSide,depthWrite:false,fog:false,uniforms:skyUniforms,
  vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
- fragmentShader:"uniform vec3 top;uniform vec3 bottom;varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.6+.18,0.0,1.0);gl_FragColor=vec4(mix(bottom,top,pow(h,.75)),1.0);}"
+ fragmentShader:"uniform vec3 top;uniform vec3 mid;uniform vec3 bottom;uniform vec3 sunDir;uniform vec3 glowColor;uniform float glowStrength;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=clamp(d.y*1.7+.16,0.0,1.0);vec3 col=h<.42?mix(bottom,mid,smoothstep(0.0,.42,h)):mix(mid,top,smoothstep(.42,1.0,h));vec2 dxz=normalize(d.xz+vec2(.0001));vec2 sxz=normalize(sunDir.xz+vec2(.0001));float toward=pow(max(dot(dxz,sxz)*.5+.5,0.0),3.0);float band=pow(clamp(1.0-abs(d.y+.02),0.0,1.0),6.0);col+=glowColor*toward*band*glowStrength;gl_FragColor=vec4(col,1.0);}"
 }));
 scene.add(skyDome);
 // Soft sun glow sprite (canvas radial gradient, no external asset).
@@ -546,6 +546,68 @@ const glowCanvas=document.createElement("canvas");glowCanvas.width=glowCanvas.he
  ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);}
 const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(glowCanvas),transparent:true,opacity:.9,depthWrite:false,fog:false}));
 sunGlow.scale.setScalar(58);scene.add(sunGlow);
+// NOVA 2.4: light & sky toward the final image — 3-stop sky with a
+// horizon glow toward the sun, stars, moon, high cirrus, drifting
+// light motes and daytime birds. Save-free, no extra lights, no assets;
+// Points counts are capped on mobile and motion rides updateTown().
+const sunCore=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlow.material.map,color:0xfff6dd,transparent:true,opacity:.85,depthWrite:false,fog:false}));
+sunCore.scale.setScalar(17);scene.add(sunCore);
+const STAR_COUNT=isMobile?380:800;
+const starPos=new Float32Array(STAR_COUNT*3);
+for(let i=0;i<STAR_COUNT;i++){
+ const a=Math.random()*Math.PI*2,e=Math.asin(.12+Math.random()*.88),r=178;
+ starPos[i*3]=Math.cos(a)*Math.cos(e)*r;
+ starPos[i*3+1]=Math.sin(e)*r;
+ starPos[i*3+2]=Math.sin(a)*Math.cos(e)*r;
+}
+const starGeo=new THREE.BufferGeometry();
+starGeo.setAttribute("position",new THREE.BufferAttribute(starPos,3));
+const starMat=new THREE.PointsMaterial({color:0xeaf2ff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,fog:false});
+const stars=new THREE.Points(starGeo,starMat);stars.frustumCulled=false;scene.add(stars);
+// Moon: small canvas disc with soft shading + halo sprite.
+const moonCanvas=document.createElement("canvas");moonCanvas.width=moonCanvas.height=128;
+{const ctx=moonCanvas.getContext("2d");
+ const gr=ctx.createRadialGradient(50,46,6,64,64,58);
+ gr.addColorStop(0,"#ffffff");gr.addColorStop(.75,"#e8eef7");gr.addColorStop(1,"#b9c6da");
+ ctx.fillStyle=gr;ctx.beginPath();ctx.arc(64,64,56,0,6.3);ctx.fill();
+ ctx.fillStyle="rgba(160,175,200,.35)";
+ for(const [x,y,r] of [[46,52,9],[78,74,12],[62,92,7],[88,44,6]]){ctx.beginPath();ctx.arc(x,y,r,0,6.3);ctx.fill()}}
+const moon=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(moonCanvas),transparent:true,opacity:0,depthWrite:false,fog:false}));
+moon.scale.setScalar(19);scene.add(moon);
+const moonGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlow.material.map,color:0xbcd2f2,transparent:true,opacity:0,depthWrite:false,fog:false}));
+moonGlow.scale.setScalar(52);scene.add(moonGlow);
+// High cirrus: long soft streaks tinted by the palette.
+const cirrusMat=new THREE.SpriteMaterial({map:sunGlow.material.map,color:0xffe9d2,transparent:true,opacity:.14,depthWrite:false,fog:false});
+const cirrus=[];
+for(let i=0;i<6;i++){
+ const c=new THREE.Sprite(cirrusMat);
+ c.position.set((i-2.5)*46,52+(i%3)*13,-95-(i%2)*45);
+ c.scale.set(78+(i%3)*22,6.5+(i%2)*2.5,1);
+ scene.add(c);cirrus.push(c);
+}
+// Light motes drifting over the plaza (pollen / dust in the sun).
+const MOTE_COUNT=isMobile?90:170;
+const motePos=new Float32Array(MOTE_COUNT*3);
+for(let i=0;i<MOTE_COUNT;i++){
+ const a=Math.random()*Math.PI*2,r=2+Math.random()*15;
+ motePos[i*3]=Math.cos(a)*r;motePos[i*3+1]=.4+Math.random()*4.2;motePos[i*3+2]=Math.sin(a)*r;
+}
+const moteGeo=new THREE.BufferGeometry();
+moteGeo.setAttribute("position",new THREE.BufferAttribute(motePos,3));
+const moteMat=new THREE.PointsMaterial({color:0xffe6b8,size:.09,transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending});
+const motes=new THREE.Points(moteGeo,moteMat);motes.frustumCulled=false;scene.add(motes);
+// Daytime birds: tiny two-wing silhouettes circling high above town.
+const birdMat=new THREE.MeshBasicMaterial({color:0x33424e,transparent:true,opacity:.75,side:THREE.DoubleSide,fog:false});
+const birds=new THREE.Group();scene.add(birds);
+const birdWings=[];
+for(let i=0;i<7;i++){
+ const b=new THREE.Group();
+ const wl=new THREE.Group(),wr=new THREE.Group();
+ const wingGeo=new THREE.PlaneGeometry(1.15,.3);
+ const left=new THREE.Mesh(wingGeo,birdMat);left.position.x=-.57;left.rotation.x=-Math.PI/2;wl.add(left);
+ const right=new THREE.Mesh(wingGeo,birdMat);right.position.x=.57;right.rotation.x=-Math.PI/2;wr.add(right);
+ b.add(wl,wr);birds.add(b);birdWings.push({b,wl,wr,phase:i*1.7,off:i*.55,r:30+(i%3)*5,h:23+(i%4)*1.8});
+}
 // Central plaza: warm concentric light rings + fountain light arcs.
 const plazaGlowMat=new THREE.MeshBasicMaterial({color:0xffc98a,transparent:true,opacity:.75,depthWrite:false});
 for(const r of [3.1,4.6,5.85]){
@@ -1578,14 +1640,14 @@ const keys={};addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true});ad
 // Mobile budget: one Points cloud for rain (capped), color lerps only,
 // no extra lights, and timers instead of per-frame DOM writes.
 const WEATHERS={
- clear:{label:"晴れ",icon:"☀️",sky:0x8fb8d8,fog:0xc4cdd2,fogDensity:.0055,sun:0xffe9c4,sunI:3.0,hemiI:2.05,exposure:1.06,cloud:0xfff6e8,cloudOpacity:.45,skyTop:0x6f9fd0,skyBottom:0xf6d9ae,glow:.55,lamp:.8},
- cloudy:{label:"曇り",icon:"☁️",sky:0x93a5ad,fog:0xa8a9a4,fogDensity:.0095,sun:0xf0e2c8,sunI:1.9,hemiI:1.75,exposure:.98,cloud:0xe6ded2,cloudOpacity:.78,skyTop:0x8296a8,skyBottom:0xd8c4ac,glow:.3,lamp:1.0},
- rain:{label:"雨",icon:"🌧️",sky:0x667985,fog:0x74868f,fogDensity:.015,sun:0xd8d2c2,sunI:1.25,hemiI:1.45,exposure:.92,cloud:0xaeb9be,cloudOpacity:.9,skyTop:0x55697a,skyBottom:0x8b979c,glow:.12,lamp:1.35}
+ clear:{label:"晴れ",icon:"☀️",sky:0x8fb8d8,fog:0xc4cdd2,fogDensity:.0055,sun:0xffe9c4,sunI:3.0,hemiI:2.05,exposure:1.06,cloud:0xfff6e8,cloudOpacity:.45,skyTop:0x5f93cc,skyMid:0xbcd3e2,skyBottom:0xf6d9ae,glow:.55,lamp:.8},
+ cloudy:{label:"曇り",icon:"☁️",sky:0x93a5ad,fog:0xa8a9a4,fogDensity:.0095,sun:0xf0e2c8,sunI:1.9,hemiI:1.75,exposure:.98,cloud:0xe6ded2,cloudOpacity:.78,skyTop:0x7d90a2,skyMid:0xb4b2a6,skyBottom:0xd8c4ac,glow:.3,lamp:1.0},
+ rain:{label:"雨",icon:"🌧️",sky:0x667985,fog:0x74868f,fogDensity:.015,sun:0xd8d2c2,sunI:1.25,hemiI:1.45,exposure:.92,cloud:0xaeb9be,cloudOpacity:.9,skyTop:0x4d6070,skyMid:0x71828c,skyBottom:0x8b979c,glow:.12,lamp:1.35}
 };
 const PHASES={
- dawn:{label:"朝焼け",sky:0xf0b183,fog:0xe3b493,fogDensity:.008,sun:0xffbe78,sunI:2.3,hemiI:1.75,exposure:1.03,cloud:0xffd9c2,cloudOpacity:.5,skyTop:0x8d9cc8,skyBottom:0xffc98f,glow:1,lamp:1.25},
- sunset:{label:"夕焼け",sky:0xf09a63,fog:0xe0a37c,fogDensity:.0085,sun:0xff9448,sunI:2.15,hemiI:1.5,exposure:1.05,cloud:0xffc4a3,cloudOpacity:.55,skyTop:0x6d7fb8,skyBottom:0xffb066,glow:1,lamp:1.5},
- night:{label:"夜",sky:0x16263a,fog:0x1e3044,fogDensity:.012,sun:0x9db8dd,sunI:.55,hemiI:.9,exposure:.92,cloud:0x5d718c,cloudOpacity:.6,skyTop:0x101f38,skyBottom:0x33506e,glow:.18,lamp:1.9}
+ dawn:{label:"朝焼け",sky:0xf0b183,fog:0xe3b493,fogDensity:.008,sun:0xffbe78,sunI:2.3,hemiI:1.75,exposure:1.03,cloud:0xffd9c2,cloudOpacity:.5,skyTop:0x7e90c4,skyMid:0xe9a98e,skyBottom:0xffc98f,glow:1,lamp:1.25},
+ sunset:{label:"夕焼け",sky:0xf09a63,fog:0xe0a37c,fogDensity:.0085,sun:0xff9448,sunI:2.15,hemiI:1.5,exposure:1.05,cloud:0xffc4a3,cloudOpacity:.55,skyTop:0x5d6fb4,skyMid:0xd9826e,skyBottom:0xffb066,glow:1,lamp:1.5},
+ night:{label:"夜",sky:0x16263a,fog:0x1e3044,fogDensity:.012,sun:0x9db8dd,sunI:.55,hemiI:.9,exposure:.92,cloud:0x5d718c,cloudOpacity:.6,skyTop:0x0a1830,skyMid:0x1d3352,skyBottom:0x33506e,glow:.18,lamp:1.9}
 };
 const town={
  // In-game clock starts at the player's local time, then advances
@@ -1673,8 +1735,17 @@ function applyPalette(dt){
  cloudMat.color.lerp(_c1.setHex(p.cloud),k);
  cloudMat.opacity+=(p.cloudOpacity-cloudMat.opacity)*k;
  skyUniforms.top.value.lerp(_c1.setHex(p.skyTop),k);
+ skyUniforms.mid.value.lerp(_c1.setHex(p.skyMid),k);
  skyUniforms.bottom.value.lerp(_c1.setHex(p.skyBottom),k);
+ skyUniforms.glowColor.value.lerp(_c1.setHex(p.sun),k);
+ skyUniforms.glowStrength+=(p.glow*.6-skyUniforms.glowStrength)*k;
  sunGlow.material.opacity+=(p.glow-sunGlow.material.opacity)*k;
+ sunCore.material.opacity+=(p.glow*.9-sunCore.material.opacity)*k;
+ // Hemisphere light follows the sky so shade takes the time-of-day tint.
+ hemi.color.lerp(_c1.setHex(p.skyTop).lerp(_c2.setHex(0xffffff),.45),k);
+ hemi.groundColor.lerp(_c1.setHex(p.fog).multiplyScalar(.55),k);
+ if("environmentIntensity" in scene)scene.environmentIntensity+=(.22+p.glow*.42-scene.environmentIntensity)*k;
+ emissiveTrim.emissiveIntensity+=(.35+p.lamp*.4-emissiveTrim.emissiveIntensity)*k;
  // Warm window/lamp light blooms at dusk and night (emissive only).
  lampGlow.emissiveIntensity+=(p.lamp*1.15-lampGlow.emissiveIntensity)*k;
  warmGlass.emissiveIntensity+=(p.lamp*.62-warmGlass.emissiveIntensity)*k;
@@ -1682,9 +1753,26 @@ function applyPalette(dt){
  plazaGlowMat.opacity+=(Math.min(1,p.lamp*.62)-plazaGlowMat.opacity)*k;
  // Sun arcs with the in-game clock (low at dawn/sunset, moonlight at night).
  const ang=((town.hour-6)/12)*Math.PI;
- sun.position.set(Math.cos(ang)*-22,Math.max(4,Math.sin(ang)*26),10);
+ const elev=Math.sin(ang);
+ sun.position.set(Math.cos(ang)*-22,Math.max(4,elev*26),10);
  sunGlow.position.copy(sun.position).normalize().multiplyScalar(165);
  sunGlow.position.y=Math.max(6,sunGlow.position.y);
+ sunCore.position.copy(sunGlow.position);
+ skyUniforms.sunDir.value.copy(sunGlow.position).normalize();
+ // NOVA 2.4 night/day factors from sun elevation + weather clarity.
+ const nightF=THREE.MathUtils.clamp((.06-elev)/.3,0,1);
+ const clearF=town.weather==="clear"?1:town.weather==="cloudy"?.35:.08;
+ const starTarget=nightF*clearF*.95;
+ starMat.opacity+=(starTarget-starMat.opacity)*k;
+ const mang=((town.hour-18.5)/11)*Math.PI;
+ moon.position.set(Math.cos(mang)*-120,Math.max(18,Math.sin(mang)*105+26),-95);
+ moonGlow.position.copy(moon.position);
+ moon.material.opacity+=(nightF*.95-moon.material.opacity)*k;
+ moonGlow.material.opacity+=(nightF*.4*clearF-moonGlow.material.opacity)*k;
+ cirrusMat.color.lerp(_c1.setHex(p.cloud),k);
+ cirrusMat.opacity+=((.05+p.glow*.13)*clearF+.03-cirrusMat.opacity)*k;
+ moteMat.opacity+=(p.glow*.5*(1-nightF*.6)-moteMat.opacity)*k;
+ birdMat.opacity+=((1-nightF)*.75-birdMat.opacity)*k;
 }
 let weatherUiTimer=0;
 function updateTown(dt,now){
@@ -1720,6 +1808,20 @@ function updateTown(dt,now){
   for(const r of novaTurbines)r.rotation.z+=dt*.9;
   novaBalloon.position.x=Math.sin(now*.00005)*26;
   novaBalloon.position.y=21+Math.sin(now*.0004)*1.1;
+ }
+ { // NOVA 2.4 sky motion: stars wheel, cirrus drifts, motes swirl, birds circle
+  stars.rotation.y=now*.000004;
+  for(const c of cirrus){c.position.x+=dt*.55;if(c.position.x>150)c.position.x=-150}
+  motes.rotation.y=now*.00003;
+  motes.position.y=Math.sin(now*.0006)*.25;
+  birds.visible=birdMat.opacity>.04;
+  if(birds.visible)for(const w of birdWings){
+   const a=now*.00006+w.off;
+   w.b.position.set(Math.cos(a)*w.r,w.h+Math.sin(now*.001+w.phase)*.7,Math.sin(a)*w.r);
+   w.b.rotation.y=-a;
+   const flap=Math.sin(now*.012+w.phase)*.65;
+   w.wl.rotation.z=flap;w.wr.rotation.z=-flap;
+  }
  }
  weatherUiTimer-=dt;
  if(weatherUiTimer<=0){weatherUiTimer=5;refreshWeatherUi()} // clock text, 5s cadence
