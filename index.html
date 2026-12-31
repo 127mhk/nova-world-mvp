@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101d26">
-<title>NOVA WORLD — Prototype 2.1</title>
+<title>NOVA WORLD — Prototype 2.2</title>
 <style>
 :root{--bg:#101d26;--panel:rgba(12,25,34,.88);--line:rgba(201,231,221,.22);--mint:#b7ead8;--gold:#f2ca82;--text:#f2f6f4;--muted:#b7c8c9}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none}
@@ -46,7 +46,7 @@ input:focus,textarea:focus{border-color:var(--mint)}
 <body>
 <div id="world"></div>
 <div id="topbar">
-  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.1</small></div>
+  <div class="brand panel"><b>NOVA WORLD</b><small>AI SOCIETY · PROTOTYPE 2.2</small></div>
   <div id="wallet" class="panel">✦ <span id="credits">100</span> NOVA</div>
 </div>
 <div id="hint" class="panel">NOVA WORLD · 世界を保存して未来へ</div>
@@ -202,10 +202,151 @@ $("#world").appendChild(renderer.domElement);
 const hemi=new THREE.HemisphereLight(0xffe3c2,0x44583f,2.0);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe5b8,3.0);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(isMobile?512:1024,isMobile?512:1024);sun.shadow.camera.left=-35;sun.shadow.camera.right=35;sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;sun.shadow.bias=-0.0003;scene.add(sun);
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+// NOVA 2.2: realistic surface feel from procedural canvas textures only.
+// No external assets, no extra lights, no save-data change. Textures are
+// near-neutral so existing colors stay, while map+bump add grain, tile
+// joints, wood grain and leaf mottling. Sizes stay tiny (128-256px) and
+// anisotropy is capped, keeping the mobile budget from 0.9/2.1.
+const texAniso=Math.min(isMobile?2:4,renderer.capabilities.getMaxAnisotropy());
+let texSeed=987654321;function texRnd(){texSeed=(texSeed*1664525+1013904223)>>>0;return texSeed/4294967296}
+function canvasTex(size,draw,rx=1,ry=1){
+ const cv=document.createElement("canvas");cv.width=cv.height=size;
+ draw(cv.getContext("2d"),size);
+ const t=new THREE.CanvasTexture(cv);
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
+ t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=texAniso;
+ return t;
+}
+function speckle(ctx,s,count,cols,min,max){
+ for(let i=0;i<count;i++){
+  ctx.fillStyle=cols[(texRnd()*cols.length)|0];
+  ctx.globalAlpha=.25+texRnd()*.55;
+  const w=min+texRnd()*(max-min);
+  ctx.fillRect(texRnd()*s,texRnd()*s,w,w*(.5+texRnd()));
+ }
+ ctx.globalAlpha=1;
+}
+const grassTex=canvasTex(256,(c,s)=>{
+ c.fillStyle="#c9d2c2";c.fillRect(0,0,s,s);
+ speckle(c,s,2600,["#aebfa4","#dbe4d2","#93a98b","#c2cfb2"],1,3);
+ c.strokeStyle="#9db393";c.globalAlpha=.5;
+ for(let i=0;i<700;i++){const x=texRnd()*s,y=texRnd()*s;c.beginPath();c.moveTo(x,y);c.lineTo(x+(texRnd()-.5)*3,y-2-texRnd()*4);c.stroke()}
+ c.globalAlpha=1;
+},56,56);
+const asphaltTex=canvasTex(256,(c,s)=>{
+ c.fillStyle="#b9b9bc";c.fillRect(0,0,s,s);
+ speckle(c,s,3200,["#9d9da2","#c9c9cc","#8a8a90","#d4d2cc"],1,2.6);
+ c.strokeStyle="#83838a";c.globalAlpha=.35;
+ for(let i=0;i<7;i++){c.beginPath();let x=texRnd()*s,y=texRnd()*s;c.moveTo(x,y);
+  for(let j=0;j<5;j++){x+=(texRnd()-.5)*46;y+=(texRnd()-.5)*46;c.lineTo(x,y)}c.stroke()}
+ c.globalAlpha=1;
+},10,10);
+function tileDraw(joint,cols){return (c,s)=>{
+ c.fillStyle=cols[0];c.fillRect(0,0,s,s);
+ const n=4,cell=s/n;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+  c.fillStyle=cols[(i+j)%cols.length];c.fillRect(i*cell,j*cell,cell,cell);
+ }
+ speckle(c,s,900,cols,1,3);
+ c.strokeStyle=joint;c.lineWidth=3;c.globalAlpha=.75;
+ for(let i=0;i<=n;i++){c.beginPath();c.moveTo(i*cell,0);c.lineTo(i*cell,s);c.stroke();
+  c.beginPath();c.moveTo(0,i*cell);c.lineTo(s,i*cell);c.stroke()}
+ c.globalAlpha=1;
+}}
+const pavingTex=canvasTex(256,tileDraw("#8f8676",["#d8d2c4","#cfc7b4","#e2dccb","#c6bda8"]),7,7);
+const stoneTex=canvasTex(256,tileDraw("#9a8f78",["#e6ddc9","#ddd2ba","#efe6d2","#d3c6ab"]),5,5);
+const wallTex=canvasTex(256,(c,s)=>{
+ c.fillStyle="#e8e4da";c.fillRect(0,0,s,s);
+ speckle(c,s,700,["#ddd8cc","#f2eee4","#d2ccbe"],1,3);
+ c.strokeStyle="#b9b2a2";c.lineWidth=2;c.globalAlpha=.65;
+ for(let i=0;i<=2;i++){c.beginPath();c.moveTo(i*s/2,0);c.lineTo(i*s/2,s);c.stroke();
+  c.beginPath();c.moveTo(0,i*s/2);c.lineTo(s,i*s/2);c.stroke()}
+ c.globalAlpha=1;
+},2,2);
+const woodTex=canvasTex(128,(c,s)=>{
+ c.fillStyle="#d9c3a5";c.fillRect(0,0,s,s);
+ for(let i=0;i<26;i++){
+  c.strokeStyle=i%3?"#b9956e":"#a07a52";c.globalAlpha=.35+texRnd()*.4;c.lineWidth=1+texRnd()*2;
+  const y=texRnd()*s;c.beginPath();c.moveTo(0,y);
+  c.bezierCurveTo(s*.3,y+(texRnd()-.5)*7,s*.7,y+(texRnd()-.5)*7,s,y+(texRnd()-.5)*4);c.stroke();
+ }
+ c.globalAlpha=1;
+},1,1);
+const leafTex=canvasTex(128,(c,s)=>{
+ c.fillStyle="#b7c8ae";c.fillRect(0,0,s,s);
+ for(let i=0;i<420;i++){
+  c.fillStyle=["#93ad87","#c9d8bc","#7f9c74","#a9bf9c"][(texRnd()*4)|0];
+  c.globalAlpha=.4+texRnd()*.5;
+  c.beginPath();c.ellipse(texRnd()*s,texRnd()*s,2+texRnd()*4,1.2+texRnd()*2.4,texRnd()*3.2,0,6.3);c.fill();
+ }
+ c.globalAlpha=1;
+},3,3);
+const roofTex=canvasTex(128,(c,s)=>{
+ c.fillStyle="#c4cfcc";c.fillRect(0,0,s,s);
+ const rows=6,rh=s/rows;
+ for(let i=0;i<rows;i++){
+  c.fillStyle=i%2?"#b3c0bc":"#ccd6d2";c.fillRect(0,i*rh,s,rh);
+  c.fillStyle="rgba(90,110,108,.55)";c.fillRect(0,(i+1)*rh-3,s,3);
+  for(let x=(i%2)*16;x<s;x+=32)c.fillRect(x,i*rh,2,rh);
+ }
+ speckle(c,s,350,["#aebbb6","#d6ded9"],1,2.4);
+},3,3);
+const metalTex=canvasTex(128,(c,s)=>{
+ c.fillStyle="#ccd2d4";c.fillRect(0,0,s,s);
+ for(let i=0;i<160;i++){
+  c.strokeStyle=texRnd()<.5?"#aeb8bb":"#dde3e4";c.globalAlpha=.25+texRnd()*.4;
+  const x=texRnd()*s;c.beginPath();c.moveTo(x,0);c.lineTo(x+(texRnd()-.5)*4,s);c.stroke();
+ }
+ c.globalAlpha=1;
+},2,4);
+// Gentle water ripple bump; offset drifts in animate() for a living surface.
+const waterTex=canvasTex(128,(c,s)=>{
+ c.fillStyle="#808080";c.fillRect(0,0,s,s);
+ for(let i=0;i<46;i++){
+  c.strokeStyle=texRnd()<.5?"#a8a8a8":"#5c5c5c";c.globalAlpha=.35+texRnd()*.4;c.lineWidth=1+texRnd()*1.6;
+  const y=texRnd()*s;c.beginPath();c.moveTo(0,y);
+  for(let x=0;x<=s;x+=16)c.lineTo(x,y+Math.sin(x*.14+i)*2.4);
+  c.stroke();
+ }
+ c.globalAlpha=1;
+},3,3);
+waterTex.colorSpace=THREE.NoColorSpace;
+function applyTex(material,tex,bump=.015){
+ material.map=tex;material.bumpMap=tex;material.bumpScale=bump;
+ return material;
+}
+// Sunset environment reflection (tiny equirect gradient, no asset): glass,
+// metal and water pick up sky/horizon/ground tones like the final image.
+{
+ const cv=document.createElement("canvas");cv.width=128;cv.height=64;
+ const c=cv.getContext("2d"),g=c.createLinearGradient(0,0,0,64);
+ g.addColorStop(0,"#7d9cc8");g.addColorStop(.42,"#d9b48f");
+ g.addColorStop(.52,"#ffb066");g.addColorStop(.58,"#8a7a5e");g.addColorStop(1,"#3d5240");
+ c.fillStyle=g;c.fillRect(0,0,128,64);
+ const sunSpot=c.createRadialGradient(88,33,1,88,33,17);
+ sunSpot.addColorStop(0,"rgba(255,240,205,1)");sunSpot.addColorStop(1,"rgba(255,170,90,0)");
+ c.fillStyle=sunSpot;c.fillRect(0,0,128,64);
+ const env=new THREE.CanvasTexture(cv);
+ env.mapping=THREE.EquirectangularReflectionMapping;
+ env.colorSpace=THREE.SRGBColorSpace;
+ scene.environment=env;
+ if("environmentIntensity" in scene)scene.environmentIntensity=.5;
+}
+sun.shadow.normalBias=.025;
+const treeLeafA=applyTex(mat(0x2f6b46,.95),leafTex,.035);
+const treeLeafB=applyTex(mat(0x4c8a52,.95),leafTex,.035);
 const mats={
- grass:mat(0x4f7d5e), path:mat(0xa79a8c), stone:mat(0xcabfa8), wall:mat(0xd9d4c4), dark:mat(0x2c4650), roof:mat(0x426a6b), glass:mat(0x7eb8bd,.3,.2),
- wood:mat(0x9c7954), leaf:mat(0x4f826b), gold:mat(0xe5bc69,.4,.2), white:mat(0xf0eee3), blue:mat(0x77b8c9), pink:mat(0xc78c92), purple:mat(0x9783b8)
+ grass:applyTex(mat(0x4f7d5e,.96),grassTex,.02),
+ path:applyTex(mat(0xa79a8c,.94),pavingTex,.018),
+ stone:applyTex(mat(0xcabfa8,.9),stoneTex,.02),
+ wall:applyTex(mat(0xd9d4c4,.86),wallTex,.012),
+ dark:mat(0x2c4650), roof:applyTex(mat(0x426a6b,.88),roofTex,.02),
+ glass:mat(0x7eb8bd,.12,.35),
+ wood:applyTex(mat(0x9c7954,.85),woodTex,.015),
+ leaf:applyTex(mat(0x4f826b,.95),leafTex,.03),
+ gold:mat(0xe5bc69,.32,.55), white:mat(0xf0eee3), blue:mat(0x77b8c9), pink:mat(0xc78c92), purple:mat(0x9783b8)
 };
+mats.glass.envMapIntensity=1.25;mats.gold.envMapIntensity=1.1;
 function box(parent,w,h,d,material,x,y,z,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m}
 function sphere(parent,r,material,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
 function cylinder(parent,rt,rb,h,material,x,y,z,segments=12){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m}
@@ -213,16 +354,16 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),mats.grass);ground.
 // NOVA 0.5: private creative plot (local-only; not an ownership registry).
 const plotX=43,plotZ=43,plotSize=22;
 const plotGroup=new THREE.Group();plotGroup.position.set(plotX,0,plotZ);scene.add(plotGroup);
-const plotFloor=new THREE.Mesh(new THREE.PlaneGeometry(plotSize,plotSize),mat(0x547d76));plotFloor.rotation.x=-Math.PI/2;plotFloor.position.y=-.045;plotFloor.receiveShadow=true;plotGroup.add(plotFloor);
+const plotFloor=new THREE.Mesh(new THREE.PlaneGeometry(plotSize,plotSize),applyTex(mat(0x547d76,.94),pavingTex,.016));plotFloor.rotation.x=-Math.PI/2;plotFloor.position.y=-.045;plotFloor.receiveShadow=true;plotGroup.add(plotFloor);
 for(const t of [-plotSize/2,plotSize/2]){
  box(plotGroup,plotSize,.2,.22,mats.gold,0,.12,t,false);
  box(plotGroup,.22,.2,plotSize,mats.gold,t,.12,0,false);
 }
 const plotPad=new THREE.Mesh(new THREE.CircleGeometry(2,28),mat(0x87c8bd,.45,.12));plotPad.rotation.x=-Math.PI/2;plotPad.position.set(0,.02,7);plotGroup.add(plotPad);
 // Plaza paths
-const path1=new THREE.Mesh(new THREE.PlaneGeometry(8,50),mats.path);path1.rotation.x=-Math.PI/2;path1.position.set(0,0,-1);scene.add(path1);
-const path2=new THREE.Mesh(new THREE.PlaneGeometry(38,7),mats.path);path2.rotation.x=-Math.PI/2;path2.position.set(0,.005,0);scene.add(path2);
-const plaza=new THREE.Mesh(new THREE.CircleGeometry(6,48),mats.stone);plaza.rotation.x=-Math.PI/2;plaza.position.y=.02;scene.add(plaza);
+const path1=new THREE.Mesh(new THREE.PlaneGeometry(8,50),mats.path);path1.rotation.x=-Math.PI/2;path1.position.set(0,0,-1);path1.receiveShadow=true;scene.add(path1);
+const path2=new THREE.Mesh(new THREE.PlaneGeometry(38,7),mats.path);path2.rotation.x=-Math.PI/2;path2.position.set(0,.005,0);path2.receiveShadow=true;scene.add(path2);
+const plaza=new THREE.Mesh(new THREE.CircleGeometry(6,48),mats.stone);plaza.rotation.x=-Math.PI/2;plaza.position.y=.02;plaza.receiveShadow=true;scene.add(plaza);
 const fountain=new THREE.Group();scene.add(fountain);cylinder(fountain,2.1,2.3,.35,mats.stone,0,.2,0,32);cylinder(fountain,1.45,1.7,.22,mats.blue,0,.45,0,32);cylinder(fountain,.3,.45,1.2,mats.gold,0,.95,0,20);sphere(fountain,.32,mats.blue,0,1.65,0);
 // buildings
 function building(x,z,w,d,h,name,accent){
@@ -252,11 +393,12 @@ function building(x,z,w,d,h,name,accent){
 // Visual upgrade 0.2: lightweight, procedural environment, no paid assets.
 let seed=21977;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 const decor=new THREE.Group();scene.add(decor);
-const paving=mat(0xb9b0a0),curb=mat(0xded8c7),metal=mat(0x425b60,.46,.48),flowerPink=mat(0xd8919a),flowerGold=mat(0xecc77c),bark=mat(0x6c5543);
+const paving=mat(0xb9b0a0),curb=mat(0xded8c7),metal=applyTex(mat(0x425b60,.42,.55),metalTex,.008),flowerPink=mat(0xd8919a),flowerGold=mat(0xecc77c),bark=applyTex(mat(0x6c5543,.95),woodTex,.03);
+metal.envMapIntensity=.9;
 // Four district avenues with polished pavement and clear curbs.
-const roadMat=mat(0x6b6a72,.91),walkMat=mat(0xc4b49c,.92),stripeMat=mat(0xe1e6dc,.8);
+const roadMat=applyTex(mat(0x6b6a72,.94),asphaltTex,.02),walkMat=applyTex(mat(0xc4b49c,.94),pavingTex,.016),stripeMat=mat(0xe1e6dc,.8);
 for(const [w,d,x,z] of [[8,62,0,0],[62,8,0,0]]){
- const r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMat);r.rotation.x=-Math.PI/2;r.position.set(x,.034,z);decor.add(r);
+ const r=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMat);r.rotation.x=-Math.PI/2;r.position.set(x,.034,z);r.receiveShadow=true;decor.add(r);
 }
 for(let v=-29;v<=29;v+=3){
  box(decor,.13,.045,1.2,stripeMat,0,.061,v,false);
@@ -296,16 +438,17 @@ const clouds=[];const cloudMat=new THREE.MeshBasicMaterial({color:0xf5f4eb,trans
 for(let i=0;i<8;i++){const c=new THREE.Group();c.position.set((i-4)*15,16+(i%3)*2,-42-i*2);scene.add(c);
  for(let j=0;j<4;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(1.5+(j%2)*.6,9,7),cloudMat);puff.scale.set(1.55,.43,.8);puff.position.x=(j-1.5)*1.8;c.add(puff)}clouds.push(c)}
 // A gently animated fountain surface.
-const waterDisk=new THREE.Mesh(new THREE.CircleGeometry(1.42,32),new THREE.MeshStandardMaterial({color:0x73bfd0,roughness:.18,metalness:.16,transparent:true,opacity:.83}));
+const waterDisk=new THREE.Mesh(new THREE.CircleGeometry(1.42,32),new THREE.MeshStandardMaterial({color:0x73bfd0,roughness:.07,metalness:.05,transparent:true,opacity:.85,bumpMap:waterTex,bumpScale:.025,envMapIntensity:1.35}));
 waterDisk.rotation.x=-Math.PI/2;waterDisk.position.set(0,.575,0);fountain.add(waterDisk);
 const rippleMat=new THREE.MeshBasicMaterial({color:0xdafaff,transparent:true,opacity:.65,depthWrite:false});
 const ripples=[];
 for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.RingGeometry(.38,.42,40),rippleMat.clone());r.rotation.x=-Math.PI/2;r.position.set(0,.584+i*.002,0);fountain.add(r);ripples.push(r)}
 // NOVA 0.3 — four connected districts. Lightweight geometry; no external assets.
-const facade=mat(0xe6ddd2,.55,.18),titanium=mat(0x5d7484,.32,.72),darkGlass=mat(0x6fa8bc,.14,.55);
-const warmGlass=new THREE.MeshStandardMaterial({color:0xffd9a0,metalness:.2,roughness:.25,emissive:0xff9d45,emissiveIntensity:.55});
+const facade=applyTex(mat(0xe6ddd2,.62,.12),wallTex,.01),titanium=applyTex(mat(0x5d7484,.3,.72),metalTex,.006),darkGlass=mat(0x6fa8bc,.08,.4);
+titanium.envMapIntensity=1.05;darkGlass.envMapIntensity=1.4;
+const warmGlass=new THREE.MeshStandardMaterial({color:0xffd9a0,metalness:.15,roughness:.16,emissive:0xff9d45,emissiveIntensity:.55,envMapIntensity:1.1});
 const emissiveTrim=new THREE.MeshStandardMaterial({color:0x6cd4e2,emissive:0x31a9c0,emissiveIntensity:.65,metalness:.25,roughness:.35});
-const parkGround=mat(0x3f7350),pondMat=new THREE.MeshStandardMaterial({color:0x3f8ea6,metalness:.2,roughness:.16,transparent:true,opacity:.9,emissive:0x14424e,emissiveIntensity:.25});
+const parkGround=applyTex(mat(0x3f7350,.96),grassTex,.02),pondMat=new THREE.MeshStandardMaterial({color:0x3f8ea6,metalness:.05,roughness:.07,transparent:true,opacity:.9,emissive:0x14424e,emissiveIntensity:.25,bumpMap:waterTex,bumpScale:.03,envMapIntensity:1.4});
 const wallLight=new THREE.MeshStandardMaterial({color:0xffe0ae,emissive:0xffa64d,emissiveIntensity:.9});
 function modernTower(x,z,w,d,h,style=0){
  const g=new THREE.Group();g.position.set(x,0,z);decor.add(g);
@@ -347,8 +490,8 @@ function residence(x,z,rot=0){
 }
 function cityTree(x,z,s=1){
  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);decor.add(g);
- cylinder(g,.14,.23,2.1,mat(0x715d49),0,1.05,0,7);
- const leaf=mat(0x2f6b46),leaf2=mat(0x4c8a52);
+ cylinder(g,.14,.23,2.1,bark,0,1.05,0,7);
+ const leaf=treeLeafA,leaf2=treeLeafB;
  sphere(g,.85,leaf,0,2.42,0);sphere(g,.62,leaf2,.53,2.6,.12);sphere(g,.62,leaf,-.5,2.7,-.12);sphere(g,.45,leaf2,.1,3.05,-.2);
 }
 function districtMarker(x,z,color){
@@ -371,8 +514,8 @@ residence(-12,13);residence(-21,13);residence(-12,23);residence(-21,23);
 for(const [x,z] of [[-27,10],[-27,20],[-7,26],[-17,28]])cityTree(x,z,.88);
 districtMarker(-7,8,0x9eb3ad);
 // North-west: GREEN FRONTIER / pond, grove, and quiet walking trail.
-const park=new THREE.Mesh(new THREE.PlaneGeometry(22,22),parkGround);park.rotation.x=-Math.PI/2;park.position.set(-17,.055,-18);decor.add(park);
-const pond=new THREE.Mesh(new THREE.CircleGeometry(4.1,40),pondMat);pond.rotation.x=-Math.PI/2;pond.scale.set(1.2,.85,1);pond.position.set(-18,.07,-19);decor.add(pond);
+const park=new THREE.Mesh(new THREE.PlaneGeometry(22,22),parkGround);park.rotation.x=-Math.PI/2;park.position.set(-17,.055,-18);park.receiveShadow=true;decor.add(park);
+const pond=new THREE.Mesh(new THREE.CircleGeometry(4.1,40),pondMat);pond.rotation.x=-Math.PI/2;pond.scale.set(1.2,.85,1);pond.position.set(-18,.07,-19);pond.receiveShadow=true;decor.add(pond);
 for(const [x,z,s] of [[-26,-10,1.1],[-25,-17,1],[-26,-26,1.2],[-11,-27,1],[-9,-15,.95],[-18,-9,.9]])cityTree(x,z,s);
 for(const x of [-23,-19,-15]){box(decor,.55,.11,1.4,walkMat,x,.11,-12,false)}
 districtMarker(-7,-7,0x72ae92);
@@ -431,7 +574,7 @@ const plazaOrbs=[];
 // Landmark: sail-shaped glass tower with lit rings, spire and sky bridge.
 {
  const g=new THREE.Group();g.position.set(21,0,-33);decor.add(g);
- const sailGlass=new THREE.MeshStandardMaterial({color:0x9fc9d8,metalness:.35,roughness:.12,transparent:true,opacity:.82,emissive:0x2c5a6e,emissiveIntensity:.35});
+ const sailGlass=new THREE.MeshStandardMaterial({color:0x9fc9d8,metalness:.25,roughness:.06,transparent:true,opacity:.82,emissive:0x2c5a6e,emissiveIntensity:.35,envMapIntensity:1.6});
  const sail=new THREE.Mesh(new THREE.CylinderGeometry(.7,4.6,30,14,1),sailGlass);
  sail.position.y=15;sail.scale.set(1,1,.55);g.add(sail);
  const sail2=new THREE.Mesh(new THREE.CylinderGeometry(.5,3.1,21,12,1),sailGlass);
@@ -450,7 +593,7 @@ const plazaOrbs=[];
 // Nature district: rocky cliff, waterfall streaks, stream and stepping stones.
 const waterfallStreaks=[];
 {
- const rock=mat(0x6d7268,.95),rock2=mat(0x59665c,.95);
+ const rock=applyTex(mat(0x6d7268,.97),stoneTex,.04),rock2=applyTex(mat(0x59665c,.97),asphaltTex,.04);
  for(const [x,y,z,s] of [[-24.5,1.6,-25.5,2.6],[-21.5,2.3,-26.5,3.2],[-18.5,1.4,-26,2.2],[-22.8,3.6,-27,2.4],[-20,4.4,-27.6,1.9]]){
   const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),Math.random()<.5?rock:rock2);
   m.position.set(x,y,z);m.scale.y=.72;m.rotation.set(x,z,y);m.castShadow=false;m.receiveShadow=true;decor.add(m);
@@ -1720,6 +1863,7 @@ function animate(now){
   else{el.style.opacity="";el.style.left=Math.max(90,Math.min(innerWidth-90,(bubbleVec.x*.5+.5)*innerWidth))+"px";el.style.top=Math.max(90,Math.min(innerHeight-120,(-bubbleVec.y*.5+.5)*innerHeight))+"px"}
  }
  for(let i=0;i<ripples.length;i++){const p=((now*.00035+i/3)%1);ripples[i].scale.setScalar(.65+p*2.4);ripples[i].material.opacity=.6*(1-p)}
+ waterTex.offset.set((now*.000016)%1,(now*.000011)%1); // 2.2 drifting water surface
  for(let i=0;i<clouds.length;i++){clouds[i].position.x+=dt*.11;if(clouds[i].position.x>75)clouds[i].position.x=-75}
  updateTown(dt,now);
  renderer.render(scene,camera);
